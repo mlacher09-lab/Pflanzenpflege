@@ -2,7 +2,8 @@
 import { PLANT_DB, resolvePlantName } from './plants-db.js';
 import { api } from './api.js';
 import { esc, compressImage, toast, miniMarkdown, plantImg, seasonalWater } from './util.js';
-import { openAddModal, navigate, getPlants, attachAutocomplete } from './app.js';
+import { openAddModal, navigate, getPlants, attachAutocomplete, saveTreatmentTo, reloadPlants } from './app.js';
+import { planPreviewHtml } from './treatment.js';
 import { addWish } from './wishlist.js';
 import { analytics } from './analytics.js';
 
@@ -167,11 +168,20 @@ function renderCandidates(res) {
         </div>` : `<div class="candidate-actions"><button class="btn-ghost btn-sm" data-scan-add="${esc(c.key || '')}">Diese übernehmen</button><button class="btn-ghost btn-sm" data-scan-wish="${esc(c.key || '')}" data-name="${esc(c.name_de || c.sci || '')}">Auf die Wunschliste</button></div>`}`;
     }).join('');
     if (res.health) html += `<div class="section-title">Zustand auf dem Foto</div><div class="ai-box">${miniMarkdown(res.health)}</div>`;
+    if (res.treatment?.length) {
+      const mine = getPlants().find(p => p.type === cands[0].key);
+      html += `<div class="section-title">Behandlungsplan</div>${planPreviewHtml(res.treatment)}<button type="button" class="btn-primary" id="scan-plan-save">${mine ? 'Plan zur Pflanze speichern' : 'In Mein Garten – mit Plan'}</button>`;
+    }
   }
   html += `<div class="row" style="margin-top:14px"><button class="btn-ghost grow" id="scan-retry">📷 Neues Foto</button><button class="btn-ghost grow" id="scan-manual-toggle">Andere Art wählen</button></div><div id="scan-manual-wrap" hidden>${manualBlock()}</div>`;
   $('scan-result').innerHTML = html;
   $('scan-retry').onclick = () => startCamera();
   $('scan-manual-toggle').onclick = () => { $('scan-manual-wrap').hidden = false; bindManual(); $('scan-manual').focus(); };
+  $('scan-plan-save')?.addEventListener('click', async () => {
+    const key = cands[0]?.key, mine = getPlants().find(p => p.type === key), diag = (res.health || '').replace(/[*#]/g, '').slice(0, 120);
+    if (mine) { if (await saveTreatmentTo(mine.id, res.treatment, diag)) { await reloadPlants(); toast('🩹 Plan bei ' + (mine.nickname || mine.type) + ' gespeichert', 'success'); } }
+    else openAddModal({ type: key || '', photo, source: 'scan', treatment: { steps: res.treatment, diagnosis: diag } });
+  });
   document.querySelectorAll('[data-scan-add]').forEach(b => b.onclick = () => openAddModal({ type: b.dataset.scanAdd || '', photo, source: 'scan' }));
   document.querySelectorAll('[data-scan-wish]').forEach(b => b.onclick = async () => {
     await addWish({ type: b.dataset.scanWish || null, name: b.dataset.scanWish || b.dataset.name, photo, source: 'scan' });

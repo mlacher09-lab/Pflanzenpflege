@@ -12,6 +12,7 @@ import { openHousehold } from './household-ui.js';
 import { initWeather, openWeatherSettings, weatherStatusText, weatherHintsFor } from './weather.js';
 import { openVacation } from './vacation.js';
 import { openICalExport } from './ical.js';
+import { buildTreatment, completeStep, planDone, dueReminders, dueText, planPreviewHtml } from './treatment.js';
 import { initPush, openPushSettings, pushStatusText, setPushContext } from './push.js';
 
 export const APP_VERSION = '2.8.0';
@@ -224,7 +225,7 @@ async function snoozeRepot(id) {
   toast('🪴 Erinnerung in 30 Tagen wieder'); renderPlants();
 }
 function updateBadges() {
-  const count = plants.filter(p => urgencyClass(p) !== 'ok' || repotReminder(p)).length;
+  const count = plants.filter(p => urgencyClass(p) !== 'ok' || repotReminder(p) || dueReminders(p).length).length;
   for (const id of ['notif-badge', 'nav-badge']) { const b = $(id); b.hidden = !count; b.textContent = count; }
   if ('setAppBadge' in navigator) { (count ? navigator.setAppBadge(count) : navigator.clearAppBadge()).catch(() => {}); }
 }
@@ -330,7 +331,7 @@ function typeHint() {
 
 /** Öffnet das Formular; prefill = { type, photo, room, light, nickname } */
 export function openAddModal(prefill = {}) {
-  editingId = null; addSource = prefill.source || 'form';
+  editingId = null; addSource = prefill.source || 'form'; pendingTreatment = prefill.treatment || null;
   $('form-title').textContent = 'Pflanze hinzufügen';
   $('delete-btn').hidden = true;
   $('plant-form').reset();
@@ -379,6 +380,7 @@ async function saveForm() {
   };
   for (const f of ['lastWatered', 'lastFertilized', 'lastRepotted', 'lastMowed']) if (old && data[f] !== old[f]) { if (data[f]) stampCare(data, f, data[f]); else delete data[f + 'By']; }
   if (old) setNewPhoto(data, pendingPhoto || null); else { data.photo = pendingPhoto || null; data.photoDate = data.photo ? today() : null; }
+  if (!editingId && pendingTreatment) { const t = buildTreatment(pendingTreatment.steps, pendingTreatment.diagnosis); if (t) data.treatments = [t]; pendingTreatment = null; }
   await store.put('plants', data);
   if (!editingId) analytics.track('plant_added', { plant: type, source: addSource, photo: !!data.photo, room: data.room ? 'ja' : 'nein' });
   plants = await store.all('plants');
@@ -474,6 +476,7 @@ export function openDetail(id) {
       ${hasMow(p) ? `<button class="btn-primary btn-mow" data-dmow="${p.id}">✂️ Jetzt gemäht</button>` : `<button class="btn-ghost" data-drepot="${p.id}">🪴 Heute umgetopft</button>`}
       <button class="btn-ghost" data-edit="${p.id}">✏️ Bearbeiten</button>
     </div>
+    <div class="tips-section" id="treat-sec"></div>
     <div class="tips-section">
       <h3>🔍 Gesundheitscheck</h3>
       <p class="muted" style="margin-bottom:10px">Ein aktuelles Foto wird vom Erkennungs-Server analysiert: Zustand, mögliche Probleme, konkrete Maßnahmen.</p>
@@ -485,6 +488,7 @@ export function openDetail(id) {
       <div id="diag-result"></div>
     </div>
     <div style="margin-top:8px"><span class="muted">Hinzugefügt ${p.addedAt ? fmtDate(p.addedAt) : '–'} · zuletzt gegossen ${fmtDate(p.lastWatered)}${byWho(p, 'lastWatered')} · gedüngt ${fmtDate(p.lastFertilized)}${byWho(p, 'lastFertilized')}${p.lastRepotted ? ` · umgetopft ${fmtDate(p.lastRepotted)}${byWho(p, 'lastRepotted')}` : ''}${p.lastMowed ? ` · gemäht ${fmtDate(p.lastMowed)}${byWho(p, 'lastMowed')}` : ''}</span></div>`;
+  renderTreatment(p);
   $('diag-pick').onclick = () => $('diag-file').click();
   $('diag-file').onchange = async e => {
     const file = e.target.files[0]; if (!file) return;
@@ -498,7 +502,58 @@ export function openDetail(id) {
     if (!await confirmDialog('Vergleich zurücksetzen? Das erste Foto wird entfernt, das aktuelle bleibt.', { okText: 'Zurücksetzen' })) return;
     delete p.firstPhoto; delete p.firstPhotoDate; await store.put('plants', p); openDetail(p.id);
   });
-  $('detail-dialog').showModal();
+  if (!$('detail-dialog').open) $('detail-dialog').showModal();
+}
+
+// ─── BEHANDLUNGSPLAN ─────────────────────────────────────────────────
+let pendingTreatment = null;   // Plan aus dem Scan, der mit der nächsten neu angelegten Pflanze gespeichert wird
+/** Speichert einen KI-Plan an der Pflanze. */
+export async function saveTreatmentTo(plantId, steps, diagnosis = '') {
+  const p = plants.find(x => x.id === plantId); const t = buildTreatment(steps, diagnosis);
+  if (!p || !t) return false;
+  p.treatments = [...(p.treatments || []), t];
+  await store.put('plants', p);
+  analytics.track('treatment_saved', { plant: p.type, steps: t.steps.length });
+  return true;
+}
+async function mutateTreatments(p, fn) { fn(p); if (!p.treatments?.length) delete p.treatments; await store.put('plants', p); renderPlants(); renderTreatment(p); }
+function stepRow(p, t, i) {
+  const s = t.steps[i], od = !s.done && s.due < today();
+  return `<div class="treat-step${s.done ? ' done' : ''}">
+    <div class="grow"><div class="treat-title">${esc(s.title)}</div>${s.detail ? `<div class="muted">${esc(s.detail)}</div>` : ''}
+    <div class="treat-meta${od ? ' overdue' : ''}">${s.done ? '✔ erledigt' : `📅 ${fmtDate(s.due)}${od ? " · überfällig" : ""}`}${s.repeatDays ? ` · alle ${s.repeatDays} Tage${!s.done ? ` (noch ${s.remaining}×)` : ''}` : ''}</div></div>
+    ${s.done ? '' : `<div class="treat-actions"><button type="button" class="treat-bell${s.reminder ? ' on' : ''}" data-tbell="${t.id}:${i}" aria-pressed="${!!s.reminder}" aria-label="Erinnern" title="Erinnern">${s.reminder ? '🔔' : '🔕'}</button><button type="button" class="btn-primary btn-sm" data-tdone="${t.id}:${i}">Erledigt</button></div>`}
+  </div>`;
+}
+function renderTreatment(p) {
+  const box = $('treat-sec'); if (!box) return;
+  const plans = p.treatments || [], active = plans.filter(t => !planDone(t)), done = plans.filter(planDone);
+  const planHtml = t => `<div class="treat-plan"><div class="treat-head"><strong>${esc(t.diagnosis || 'Behandlungsplan')}</strong> <span class="muted">· ${fmtDate(new Date(t.createdAt).toISOString().slice(0, 10))}</span><button type="button" class="btn-ghost btn-sm" data-tdel="${t.id}">Plan löschen</button></div>${t.steps.map((_, i) => stepRow(p, t, i)).join('')}</div>`;
+  box.innerHTML = `<h3>🩹 Behandlung</h3>
+    ${active.length ? active.map(planHtml).join('') : '<p class="muted" style="margin-bottom:10px">Kein aktiver Behandlungsplan. Ein Plan entsteht beim Gesundheitscheck – oder füge selbst einen Schritt hinzu.</p>'}
+    ${done.length ? `<details class="treat-done"><summary>Abgeschlossen (${done.length})</summary>${done.map(planHtml).join('')}</details>` : ''}
+    <details class="treat-add"><summary>＋ Schritt hinzufügen</summary>
+      <form id="treat-form" class="treat-form">
+        <input class="input" id="tf-title" placeholder="z. B. Blätter abwischen" maxlength="80" required>
+        <div class="row"><label class="grow">Datum<input class="input" type="date" id="tf-due" value="${today()}" required></label>
+        <label class="grow">Wiederholen alle (Tage)<input class="input" type="number" id="tf-rep" min="0" max="365" placeholder="0 = einmalig"></label></div>
+        <button class="btn-primary" type="submit">Schritt speichern</button>
+      </form></details>`;
+  const find = ref => { const [id, i] = ref.split(':'); const t = (p.treatments || []).find(x => x.id === id); return [t, Number(i)]; };
+  box.querySelectorAll('[data-tbell]').forEach(b => b.onclick = () => mutateTreatments(p, () => { const [t, i] = find(b.dataset.tbell); if (t) t.steps[i].reminder = !t.steps[i].reminder; }));
+  box.querySelectorAll('[data-tdone]').forEach(b => b.onclick = () => mutateTreatments(p, () => { const [t, i] = find(b.dataset.tdone); if (t) { t.steps[i] = completeStep(t.steps[i]); toast(t.steps[i].done ? '✔ Schritt erledigt' : `✔ Nächster Termin: ${fmtDate(t.steps[i].due)}`, 'success'); } }));
+  box.querySelectorAll('[data-tdel]').forEach(b => b.onclick = async () => { if (await confirmDialog('Behandlungsplan löschen?', { okText: 'Löschen', danger: true })) mutateTreatments(p, () => { p.treatments = p.treatments.filter(t => t.id !== b.dataset.tdel); }); });
+  $('treat-form').onsubmit = e => {
+    e.preventDefault();
+    const title = $('tf-title').value.trim(), due = $('tf-due').value; if (!title || !due) return;
+    const rep = Math.max(0, Math.round(Number($('tf-rep').value) || 0));
+    mutateTreatments(p, () => {
+      const step = { title, detail: '', due, repeatDays: rep, remaining: rep ? 99 : 1, reminder: false, done: false };
+      let t = (p.treatments || []).find(x => x.manual && !planDone(x));
+      if (!t) { t = { id: uid(), createdAt: Date.now(), diagnosis: 'Eigene Schritte', manual: true, steps: [] }; p.treatments = [...(p.treatments || []), t]; }
+      t.steps.push(step);
+    });
+  };
 }
 
 // ─── FOTO-VERGLEICH: nur erstes und neuestes Foto ────────────────────
@@ -529,7 +584,9 @@ async function runDiagnose(p) {
   try {
     const db = PLANT_DB[p.type] || {};
     const res = await api.analyze({ mode: 'diagnose', image, context: { type: p.type, sci: db.sci, nickname: p.nickname, room: p.room, light: lightLabel(p.light) } });
-    out.innerHTML = `<div class="ai-box">${miniMarkdown(res.text || '')}</div>`;
+    const plan = Array.isArray(res.treatment) ? res.treatment : [];
+    out.innerHTML = `<div class="ai-box">${miniMarkdown(res.text || '')}</div>${plan.length ? `<div class="section-title">Behandlungsplan</div>${planPreviewHtml(plan)}<button type="button" class="btn-primary" id="diag-plan-save">Plan zur Pflanze speichern</button>` : ''}`;
+    $('diag-plan-save')?.addEventListener('click', async () => { if (await saveTreatmentTo(p.id, plan, (res.text || '').replace(/[*#]/g, '').split('\n').find(l => l.trim())?.slice(0, 120) || 'Gesundheitscheck')) { toast('🩹 Plan gespeichert – Erinnerungen kannst du pro Schritt einschalten', 'success'); renderPlants(); openDetail(p.id); } });
     analytics.track('diagnose', { plant: p.type, ok: true });
   } catch (e) {
     out.innerHTML = `<div class="ai-box error">Analyse fehlgeschlagen: ${esc(e.message)}</div>`;
@@ -540,7 +597,7 @@ async function runDiagnose(p) {
 
 // ─── BENACHRICHTIGUNGEN ──────────────────────────────────────────────
 function renderNotifPanel() {
-  const urgent = sorted(plants.filter(p => urgencyClass(p) !== 'ok' || repotReminder(p)));
+  const urgent = sorted(plants.filter(p => urgencyClass(p) !== 'ok' || repotReminder(p) || dueReminders(p).length));
   const list = $('notif-list');
   list.innerHTML = urgent.length ? urgent.map(p => {
     const w = waterStatus(p), f = fertStatus(p), lines = [];
@@ -548,12 +605,13 @@ function renderNotifPanel() {
     if (f.cls !== 'ok') lines.push(`🌱 ${f.text}`);
     const m = mowStatus(p); if (m && m.cls !== 'ok') lines.push(`✂️ ${m.text}`);
     if (repotReminder(p)) lines.push(`🪴 Umtopfen fällig (alle ${repotDue(p).years} J.)`);
+    for (const r of dueReminders(p)) lines.push(`🩹 ${esc(r.step.title)} (${dueText(r.step.due)})`);
     return `<div class="notif-item" data-open="${p.id}"><strong>${esc(p.nickname || p.type)}</strong><br><span class="muted">${lines.join(' · ')}</span></div>`;
   }).join('') : `<p class="muted" style="padding:6px 0">Alles im grünen Bereich! 🌿</p>`;
 }
 async function checkAndNotify() {
   if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
-  const due = plants.filter(p => urgencyClass(p) !== 'ok' || repotReminder(p));
+  const due = plants.filter(p => urgencyClass(p) !== 'ok' || repotReminder(p) || dueReminders(p).length);
   if (!due.length) return;
   const key = 'lastNotify', last = await store.getSetting(key);
   if (last === today()) return;

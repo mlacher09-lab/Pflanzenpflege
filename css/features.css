@@ -32,3 +32,25 @@
 #ical-dialog .modal-footer { flex-wrap: wrap; gap: 8px; }
 
 .confirm-msg { white-space: pre-line; }
+
+/* Behandlungsplan */
+.treat-plan { border: 1px solid var(--border, rgba(128,128,128,.25)); border-radius: var(--r); padding: 10px 12px; margin-bottom: 10px; }
+.treat-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-bottom: 6px; }
+.treat-head .btn-sm { margin-left: auto; }
+.treat-step { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid rgba(128,128,128,.18); }
+.treat-step:first-of-type { border-top: 0; }
+.treat-step.done { opacity: .6; }
+.treat-step .grow { min-width: 0; }
+.treat-title { font-weight: 600; overflow-wrap: anywhere; }
+.treat-meta { font-size: 13px; color: var(--muted, inherit); margin-top: 2px; }
+.treat-meta.overdue { color: var(--overdue); font-weight: 600; }
+.treat-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.treat-bell { min-width: 44px; min-height: 44px; font-size: 20px; border: 1px solid rgba(128,128,128,.35); border-radius: 50%; background: transparent; cursor: pointer; }
+.treat-bell.on { background: var(--accent-l); border-color: var(--accent); }
+.treat-done summary, .treat-add summary { cursor: pointer; padding: 10px 0; min-height: 44px; display: flex; align-items: center; }
+.treat-form { display: flex; flex-direction: column; gap: 10px; padding-bottom: 6px; }
+.treat-form label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; min-width: 0; }
+.treat-form .row { gap: 10px; flex-wrap: wrap; }
+.treat-preview { padding-left: 20px; margin: 0 0 12px; }
+.treat-preview li { margin-bottom: 8px; }
+@media (max-width: 420px) { .treat-step { flex-wrap: wrap; } .treat-actions { margin-left: auto; } }
