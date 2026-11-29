@@ -46,6 +46,31 @@ const WATER_FACTOR = {
   foliage:   { spring: 1, summer: 0.85, autumn: 1.25, winter: 1.5 },
 };
 const FERT_FACTOR = { spring: 1, summer: 1, autumn: 2, winter: 0 };
+// Jahreszeiten ohne Düngung – passend zu den Saisontipps je Kategorie (SEASONAL in plants-db.js).
+// Pro Art mit `fpause: [...]` in der Datenbank überschreibbar (z. B. fpause: [] = ganzjährig düngen).
+const FERT_PAUSE = {
+  drought:   ['autumn', 'winter'],
+  moisture:  ['autumn', 'winter'],
+  flowering: ['autumn', 'winter'],
+  foliage:   ['winter'],
+};
+/** Jahreszeiten, in denen eine Art nicht gedüngt wird (fpause der Art, sonst Standard der Kategorie). */
+export function fertPauseSeasons(type) {
+  const db = PLANT_DB[type];
+  return db?.fpause || FERT_PAUSE[db?.cat || 'foliage'] || ['winter'];
+}
+const parseISO = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+/**
+ * Frühester Tag ab `dateStr` (inkl.), an dem die Art gedüngt werden darf – fällt das Datum in eine
+ * Düngepause, rückt es auf den Beginn der nächsten erlaubten Jahreszeit (z. B. 1. März).
+ */
+export function nextFertAllowed(type, dateStr) {
+  const paused = fertPauseSeasons(type);
+  if (paused.length >= 4) return dateStr;
+  let d = dateStr;
+  for (let i = 0; i < 400 && paused.includes(season(parseISO(d))); i++) d = addDays(d, 1);
+  return d;
+}
 const scale = (days, factor) => Math.max(1, Math.round(days * factor));
 
 /** Standard-Gießintervall einer Art in der aktuellen (oder angegebenen) Jahreszeit. */
@@ -58,8 +83,8 @@ export function seasonalWater(type, s = season()) {
 export function seasonalFert(type, s = season()) {
   const f = PLANT_DB[type]?.f;
   const base = f == null ? 14 : f;
-  if (base === 0 || FERT_FACTOR[s] === 0) return 0;
-  return scale(base, FERT_FACTOR[s]);
+  if (base === 0 || fertPauseSeasons(type).includes(s)) return 0;
+  return scale(base, FERT_FACTOR[s] || 1);
 }
 /** true, wenn die Düngung nur wegen der Jahreszeit pausiert (nicht grundsätzlich unnötig). */
 export function fertSeasonPaused(p) {
@@ -70,13 +95,44 @@ export function fertSeasonPaused(p) {
 export const currentSeasonName = () => SEASON_NAME[season()];
 
 export function waterInterval(p) { return p.waterInterval || seasonalWater(p.type); }
+
+// ─── Wetterabhängige Anpassung (Daten kommen aus weather.js; ohne Wetterdaten bleibt alles unverändert) ───
+export const HEAT_C = 30;          // ab dieser Tageshöchsttemperatur gilt Hitze für Pflanzen draußen
+export const HEAT_FACTOR = 0.7;    // Gießintervall bei Hitze (mindestens 1 Tag)
+const OUTDOOR_ROOM = /balkon|terrasse|garten|draußen|draussen|außen|aussen|hof/i;
+/** Draußen stehende Pflanze: reine Außenart oder Raum wie „Balkon“/„Garten“. */
+export function isOutdoor(p) {
+  return PLANT_DB[p?.type]?.indoor === false || OUTDOOR_ROOM.test(p?.room || '');
+}
+let wxData = null;                 // { days: [{ date, min, max }] } für heute/morgen – oder null
+export function setWeatherData(w) { wxData = w && Array.isArray(w.days) && w.days.length ? w : null; }
+export function getWeatherData() { return wxData; }
+/** Höchsttemperatur der angesagten Tage (null ohne Daten). */
+export function peakTemp(days) {
+  const m = (days || []).map(d => d?.max).filter(v => v != null && !isNaN(v)).map(Number);
+  return m.length ? Math.max(...m) : null;
+}
+/** Hitze für diese Pflanze: draußen und Höchstwert ≥ HEAT_C bzw. über dem Maximum der Art (tmax). Reine Funktion. */
+export function heatAffected(p, days) {
+  if (!isOutdoor(p)) return false;
+  const peak = peakTemp(days);
+  if (peak == null) return false;
+  const tmax = PLANT_DB[p.type]?.tmax;
+  return peak >= HEAT_C || (tmax != null && peak > tmax);
+}
+/** Faktor auf das Gießintervall: HEAT_FACTOR bei Hitze draußen, sonst 1 (auch ohne Wetterdaten). */
+export function heatFactor(p, days = wxData?.days) { return heatAffected(p, days) ? HEAT_FACTOR : 1; }
+/** Tatsächlich verwendetes Gießintervall (Tage, ≥ 1) unter Berücksichtigung von Hitze. */
+export function effectiveWaterInterval(p, days = wxData?.days) {
+  return Math.max(1, Math.round(waterInterval(p) * heatFactor(p, days)));
+}
 export function fertInterval(p)  { return p.fertInterval || seasonalFert(p.type); }
 
 const VERB_DO = { gegossen: 'gießen', gedüngt: 'düngen', gemäht: 'mähen' };
-function status(last, interval, verb) {
+function status(last, interval, verb, adjust = d => d) {
   const act = VERB_DO[verb] || verb;
   if (!last) return { cls: 'soon', text: `Noch nie ${verb}`, days: -999 };
-  const next = addDays(last, interval);
+  const next = adjust(addDays(last, interval));
   const diff = daysDiff(today(), next);
   if (diff < 0) return { cls: 'overdue', text: `${-diff} Tag${-diff === 1 ? '' : 'e'} überfällig`, days: diff, next };
   if (diff === 0) return { cls: 'soon', text: `Heute ${act}!`, days: 0, next };
@@ -94,12 +150,27 @@ export function repotPause(p) {
   return left > 0 ? { until, left, days: rp } : null;
 }
 export const waterPaused = p => !p.waterInterval && !!PLANT_DB[p.type]?.wpause?.includes(season());
-export const waterStatus = p => waterPaused(p) ? { cls: 'ok', text: `${currentSeasonName()}pause – nicht gießen`, days: 9999 } : status(p.lastWatered, waterInterval(p), 'gegossen');
+// Bodenfeuchte-Sensor (js/smarthome.js): liefert bei frischen Messwerten einen Status, der den Gießplan ersetzt – sonst null.
+let sensorResolver = null;
+export function setSensorResolver(fn) { sensorResolver = typeof fn === 'function' ? fn : null; }
+export const waterStatus = p => (sensorResolver && p?.haSensor && sensorResolver(p)) || (waterPaused(p) ? { cls: 'ok', text: `${currentSeasonName()}pause – nicht gießen`, days: 9999 } : status(p.lastWatered, effectiveWaterInterval(p), 'gegossen'));
+/** Nächster Düngetermin (ISO) unter Beachtung von Düngepausen und Umtopfpause; null = nie / noch nie gedüngt. */
+export function nextFertDate(p) {
+  const f = PLANT_DB[p.type]?.f;
+  if (f === 0 && !p.fertInterval) return null;
+  let next = p.lastFertilized ? addDays(p.lastFertilized, p.fertInterval || seasonalFert(p.type, season(parseISO(p.lastFertilized))) || f || 14) : today();
+  const rp = repotPause(p);
+  if (rp && daysDiff(next, rp.until) > 0) next = rp.until;
+  return p.fertInterval ? next : nextFertAllowed(p.type, next);
+}
 export function fertStatus(p) {
-  if (fertInterval(p) === 0) return { cls: 'ok', text: fertSeasonPaused(p) ? `${currentSeasonName()}pause – nicht düngen` : 'Kein Dünger nötig', days: 9999 };
+  if (fertInterval(p) === 0) {
+    if (!fertSeasonPaused(p)) return { cls: 'ok', text: 'Kein Dünger nötig', days: 9999 };
+    return { cls: 'ok', text: `${currentSeasonName()}pause – nicht düngen`, days: 9999, next: nextFertAllowed(p.type, today()), paused: true };
+  }
   const rp = repotPause(p);
   if (rp) return { cls: 'ok', text: `Umtopfpause – ab ${fmtDate(rp.until)} düngen`, days: rp.left, next: rp.until, repot: true };
-  return status(p.lastFertilized, fertInterval(p), 'gedüngt');
+  return status(p.lastFertilized, fertInterval(p), 'gedüngt', p.fertInterval ? undefined : d => nextFertAllowed(p.type, d));
 }
 
 /** Mähintervall (nur Rasen) in der aktuellen Jahreszeit; 0 = keine Mäh-Erinnerung. */

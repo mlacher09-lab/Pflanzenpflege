@@ -157,7 +157,7 @@ export const PLANT_MORE = {
   "Amaryllis": { sci:"Hippeastrum hybriden", e:"🌺", w:5, f:14, rp:42, ry:2, prop:{ months:[10,11,12], how:"Brutzwiebeln beim Umtopfen vorsichtig abtrennen" }, d:2, lt:"Hell bis sonnig", hm:"Niedrig", tmp:"18–24°C",
     light:["sun","bright"], hum:1, tmin:10, tmax:26, pet:"toxic", size:"m", air:false, flower:true, cat:"flowering", aliases:["Hippeastrum","Ritterstern"],
     tips:["Zwiebel nur zu zwei Dritteln eingraben","Nach der Blüte Blätter wachsen lassen und düngen – das füllt die Zwiebel","Ab August trocken und kühl ruhen lassen, im November neu antreiben","Stiel nach dem Verblühen abschneiden, Blätter nicht"] },
-  "Alpenveilchen": { sci:"Cyclamen persicum", e:"🌸", w:4, f:14, rp:42, ry:1, d:2, lt:"Hell", hm:"Mittel", tmp:"10–18°C",
+  "Alpenveilchen": { sci:"Cyclamen persicum", e:"🌸", w:4, f:14, rp:42, ry:1, d:2, fpause:["summer"], lt:"Hell", hm:"Mittel", tmp:"10–18°C",
     light:["bright","partial"], hum:2, tmin:5, tmax:20, pet:"toxic", size:"s", air:false, flower:true, cat:"flowering", aliases:["Cyclamen","Zyklame"],
     tips:["Kühl halten – über 20°C welkt es schnell","Nur von unten gießen, nie auf die Knolle","Verblühtes mit Drehen herausziehen","Im Sommer Ruhe: wenig gießen, schattig"] },
   "Azalee": { sci:"Rhododendron simsii", e:"🌸", w:3, f:14, rp:42, ry:2, d:3, lt:"Hell, keine direkte Sonne", hm:"Hoch", tmp:"10–18°C",
@@ -222,7 +222,7 @@ export const PLANT_MORE = {
   "Minze": { indoor:false, sci:"Mentha sp.", e:"🌿", w:2, f:21, rp:21, ry:1, prop:{ months:[4,5,6,7,8,9], how:"Ausläufer abtrennen oder Triebe in Wasser bewurzeln" }, d:1, lt:"Hell bis halbschattig", hm:"Mittel", tmp:"10–28°C",
     light:["sun","bright","partial"], hum:2, tmin:-10, tmax:30, pet:"safe", size:"s", air:false, flower:true, cat:"foliage", aliases:["Mentha","Pfefferminze","Marokkanische Minze"], out:true,
     tips:["Sehr durstig – Erde nie austrocknen lassen","Wuchert – eigener Topf","Regelmäßig schneiden, treibt immer neu","Winterhart draußen, stirbt oberirdisch ab"] },
-  "Rasen": { indoor:false, sci:"Poa pratensis / Lolium perenne / Festuca", e:"🌾", w:4, f:49, rp:0, ry:0, d:2, wpause:["winter"], lt:"Sonnig bis halbschattig", hm:"Mittel", tmp:"5–28°C", mow:{ spring:10, summer:7 },
+  "Rasen": { indoor:false, sci:"Poa pratensis / Lolium perenne / Festuca", e:"🌾", w:4, f:49, rp:0, ry:0, d:2, wpause:["winter"], lt:"Sonnig bis halbschattig", hm:"Mittel", tmp:"5–28°C", mow:{ spring:10, summer:7, autumn:14 },
     light:["sun","partial"], hum:2, tmin:-25, tmax:35, pet:"safe", size:"s", air:false, flower:false, cat:"foliage", aliases:["Rasenfläche","Gras","Zierrasen","Spielrasen","Lawn","Poa","Lolium"], out:true,
     tips:["Schnitthöhe 4–5 cm, nie mehr als ein Drittel der Halmlänge auf einmal kürzen","Seltener, aber durchdringend wässern: 1–2× pro Woche, am besten morgens","Düngen im Frühjahr, Frühsommer und Herbst (Herbstdünger kaliumbetont für die Winterhärte)","Im Frühjahr vertikutieren und bei Bedarf nachsäen","Bei Trockenheit höher mähen und Schnittgut als Mulch liegen lassen"] },
 };

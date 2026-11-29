@@ -280,14 +280,18 @@ await page.waitForTimeout(200);
 check(await page.evaluate(() => document.getElementById('care-dialog').open), 'Pflege-Dialog (Düngen) geöffnet');
 check((await page.textContent('#care-title')).includes('Düngen'), `Dialogtitel: ${await page.textContent('#care-title')}`);
 const fItems = await page.locator('#care-dialog .care-item').count();
-check(fItems >= 3 && (await page.locator('#care-dialog .care-item-btn[data-fert]').count()) === fItems, `Düngen-Liste mit data-fert-Buttons (${fItems})`);
+// Im Herbst/Winter sind viele Arten in der Düngepause – daher nur mindestens eine fällige Pflanze erwartet.
+check(fItems >= 1 && (await page.locator('#care-dialog .care-item-btn[data-fert]').count()) === fItems, `Düngen-Liste mit data-fert-Buttons (${fItems})`);
 await page.screenshot({ path: path.join(shots, '14-care-duengen.png') });
 await page.locator('#care-dialog .care-item-btn').first().click();
 await page.waitForFunction(n => document.querySelectorAll('#care-dialog .care-item').length === n, fItems - 1, { timeout: 3000 }).catch(() => {});
 check((await page.locator('#care-dialog .care-item').count()) === fItems - 1, 'Düngen: Eintrag verschwindet nach Klick');
-await page.click('#care-all-btn');
-await page.waitForSelector('#confirm-dialog[open]');
-await page.click('#confirm-dialog .confirm-ok');
+// „Alle markieren“ gibt es nur bei ≥ 2 fälligen Pflanzen (in der Düngepause oft nur noch eine)
+if (await page.locator('#care-all-btn').isVisible()) {
+  await page.click('#care-all-btn');
+  await page.waitForSelector('#confirm-dialog[open]');
+  await page.click('#confirm-dialog .confirm-ok');
+}
 await page.waitForSelector('#care-dialog .care-empty', { timeout: 3000 }).catch(() => {});
 check(await page.locator('#care-dialog .care-empty').isVisible(), 'Düngen: „Alle gedüngt“ → Leer-Zustand');
 await page.evaluate(() => document.getElementById('care-dialog').close());
