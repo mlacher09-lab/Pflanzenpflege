@@ -13,6 +13,8 @@ import { initWeather, openWeatherSettings, weatherStatusText, weatherHintsFor } 
 import { openVacation } from './vacation.js';
 import { openICalExport } from './ical.js';
 import { buildTreatment, completeStep, planDone, dueReminders, dueText, planPreviewHtml } from './treatment.js';
+import { normalizeA11y, applyA11y, isSimpleView, A11Y_KEY } from './a11y.js';
+import { initSmartHome, openSmartHomeSettings, smartHomeStatusText, knownSensors, filterSensors, DEFAULT_THRESHOLD } from './smarthome.js';
 import { initPush, openPushSettings, pushStatusText, setPushContext } from './push.js';
 
 export const APP_VERSION = '2.8.0';
@@ -156,6 +158,7 @@ export function renderPlants() {
   $('list-bar').hidden = !plants.length;
   if (!plants.length) { grid.innerHTML = ''; empty.hidden = false; updateBadges(); return; }
   empty.hidden = true;
+  if (isSimpleView()) { grid.innerHTML = simpleView(); updateBadges(); return; }
   if (activeTab === 'rooms' || activeSort === 'room') {
     const base = plants.filter(matchesQuery).filter(p => activeTab === 'water' ? ['overdue', 'soon'].includes(waterStatus(p).cls) : activeTab === 'fert' ? ['overdue', 'soon'].includes(fertStatus(p).cls) : true);
     grid.innerHTML = groupByRoom(sorted(base), activeSort === 'room').map(([room, list]) =>
@@ -167,6 +170,28 @@ export function renderPlants() {
   }
   updateBadges();
   renderSelectBar();
+}
+
+/** Vereinfachte Ansicht: nur Pflanzen, bei denen heute (oder überfällig) etwas zu tun ist – mit großen Knöpfen. */
+function simpleTasks(p) {
+  const out = [], due = x => x && x.cls !== 'ok' && x.days <= 0;
+  const w = waterStatus(p), f = fertStatus(p), m = mowStatus(p);
+  if (due(w)) out.push({ cls: w.cls, text: `💧 ${w.text}`, attr: 'data-water', btn: '💧 Gegossen', kind: 'water' });
+  if (due(f) && !repotPause(p)) out.push({ cls: f.cls, text: `🌱 ${f.text}`, attr: 'data-fert', btn: '🌱 Gedüngt', kind: 'fert' });
+  if (m && mowInterval(p) && due(m)) out.push({ cls: m.cls, text: `✂️ ${m.text}`, attr: 'data-mow', btn: '✂️ Gemäht', kind: 'mow' });
+  return out;
+}
+function simpleView() {
+  const todo = plants.map(p => ({ p, tasks: simpleTasks(p) })).filter(x => x.tasks.length).sort((a, b) => byUrgency(a.p, b.p));
+  const head = `<div class="simple-head"><h2 class="serif">Heute zu tun</h2><button type="button" class="btn-ghost" id="simple-off">Normale Ansicht</button></div>`;
+  if (!todo.length) return `<div class="simple-list">${head}<div class="simple-done" role="status">Heute ist alles erledigt. 🌿</div></div>`;
+  return `<div class="simple-list">${head}${todo.map(({ p, tasks }) => {
+    const img = p.photo || plantImg(p.type), db = PLANT_DB[p.type] || {};
+    return `<section class="simple-item" aria-label="${esc(p.nickname || p.type)}">
+      <button type="button" class="simple-name" data-open="${p.id}"><span class="simple-thumb" aria-hidden="true">${img ? `<img src="${img}" alt="" loading="lazy">` : (db.e || '🪴')}</span><span>${esc(p.nickname || p.type)}${p.room ? `<span class="simple-room">📍 ${esc(p.room)}</span>` : ''}</span></button>
+      ${tasks.map(t => `<div class="simple-task"><span class="st-text ${t.cls}">${esc(t.text)}</span><button type="button" class="action-btn ${t.kind}" ${t.attr}="${p.id}">${t.btn}</button></div>`).join('')}
+    </section>`;
+  }).join('')}</div>`;
 }
 
 function noHits() {
@@ -245,6 +270,15 @@ export async function markWateredMany(ids) {
   await store.putMany('plants', list);
   analytics.track('care', { kind: 'water', bulk: list.length });
   toast(`💧 ${list.length} ${list.length === 1 ? 'Pflanze' : 'Pflanzen'} als gegossen markiert`, 'success');
+  renderPlants();
+}
+/** Pflanzen, deren Sensor einen deutlichen Feuchte-Anstieg meldet, automatisch als gegossen eintragen. */
+async function markWateredBySensor(ids) {
+  const list = plants.filter(p => ids.includes(p.id)); if (!list.length) return;
+  list.forEach(p => { p.lastWatered = today(); p.lastWateredBy = 'Sensor'; });
+  await store.putMany('plants', list);
+  analytics.track('care', { kind: 'water', sensor: list.length });
+  toast(`💧 ${list.map(p => p.nickname || p.type).slice(0, 3).join(', ')}${list.length > 3 ? ' …' : ''}: per Sensor gegossen`, 'success');
   renderPlants();
 }
 async function markWatered(id) {
@@ -342,9 +376,20 @@ export function openAddModal(prefill = {}) {
   $('f-watered').value = today(); $('f-fertilized').value = today();
   $('f-repotted').value = ''; $('f-mowed').value = '';
   $('f-edit-id').value = '';
+  fillSensorField(null);
   setPhotoPreview(prefill.photo || null);
   typeHint();
   $('form-dialog').showModal();
+}
+/** Sensor-Auswahl im Pflanzenformular: nur sichtbar, wenn Smart Home Sensoren kennt oder die Pflanze schon einen hat. */
+function fillSensorField(p, keepOpen = false) {
+  const all = $('f-ha-all').checked, cur = p?.haSensor || '', list = filterSensors(knownSensors(), { all });
+  const show = !!cur || knownSensors().length > 0;
+  $('f-ha-group').hidden = !show; if (!keepOpen) $('f-ha-group').open = !!cur;
+  if (!list.some(s => s.id === cur) && cur) list.unshift({ id: cur, name: cur, value: null, unit: '' });
+  $('f-ha').innerHTML = `<option value="">Kein Sensor</option>` + list.map(s => `<option value="${esc(s.id)}"${s.id === cur ? ' selected' : ''}>${esc(s.name)}${s.value != null ? ` (${s.value} ${esc(s.unit || '%')})` : ''}</option>`).join('');
+  $('f-ha-th').value = p?.haThreshold || '';
+  $('f-ha-hint').textContent = list.length ? '' : 'Keine Bodenfeuchte-Sensoren erkannt – „Alle Sensoren zeigen“ aktivieren.';
 }
 export function openEditModal(id) {
   const p = plants.find(x => x.id === id); if (!p) return;
@@ -357,6 +402,7 @@ export function openEditModal(id) {
   $('f-repotted').value = p.lastRepotted || ''; $('f-mowed').value = p.lastMowed || '';
   $('f-wint').value = p.waterInterval || ''; $('f-fint').value = p.fertInterval || '';
   $('f-notes').value = p.notes || '';
+  fillSensorField(p);
   setLight(LEGACY_LIGHT[p.light] || p.light || 'bright');
   setPhotoPreview(p.photo || null);
   typeHint();
@@ -377,7 +423,9 @@ async function saveForm() {
     lastRepotted: $('f-repotted').value || null, lastMowed: hasMow({ type }) ? ($('f-mowed').value || null) : (old?.lastMowed ?? null),
     waterInterval: Number($('f-wint').value) || null, fertInterval: Number($('f-fint').value) || null,
     notes: $('f-notes').value.trim(),
+    haSensor: $('f-ha').value || null, haThreshold: $('f-ha').value ? (Number($('f-ha-th').value) || null) : null,
   };
+  if (!data.haSensor) { delete data.haSensor; delete data.haThreshold; } else if (!data.haThreshold) delete data.haThreshold;
   for (const f of ['lastWatered', 'lastFertilized', 'lastRepotted', 'lastMowed']) if (old && data[f] !== old[f]) { if (data[f]) stampCare(data, f, data[f]); else delete data[f + 'By']; }
   if (old) setNewPhoto(data, pendingPhoto || null); else { data.photo = pendingPhoto || null; data.photoDate = data.photo ? today() : null; }
   if (!editingId && pendingTreatment) { const t = buildTreatment(pendingTreatment.steps, pendingTreatment.diagnosis); if (t) data.treatments = [t]; pendingTreatment = null; }
@@ -445,10 +493,11 @@ export function openDetail(id) {
   diagPhoto = null;
   $('detail-body').innerHTML = `
     <div class="next-dates">
-      <span class="next-date-chip water">💧 Gießen: <strong>${w.next ? fmtDate(w.next) : 'jetzt'}</strong></span>
+      <span class="next-date-chip water">💧 Gießen: <strong>${w.sensor ? (w.cls === 'ok' ? 'nach Sensor' : 'jetzt') : w.next ? fmtDate(w.next) : 'jetzt'}</strong></span>
       <span class="next-date-chip fert">🌱 Düngen: <strong>${fertInterval(p) === 0 ? (fertSeasonPaused(p) ? `${currentSeasonName()}pause` : 'nicht nötig') : f.repot ? `ab ${fmtDate(f.next)}` : f.next ? fmtDate(f.next) : 'jetzt'}</strong></span>
       ${hasMow(p) ? `<span class="next-date-chip mow">✂️ Mähen: <strong>${!mowInterval(p) ? `${currentSeasonName()}pause` : mowStatus(p).next ? fmtDate(mowStatus(p).next) : 'jetzt'}</strong></span>` : ''}
     </div>
+    ${w.sensor ? `<div class="wx-hint" role="status">🌡️ <strong>${esc(w.text)}</strong> · Sensor ${esc(p.haSensor)} · Grenzwert ${p.haThreshold || DEFAULT_THRESHOLD} %</div>` : ''}
     ${wxWarn.map(h => `<div class="wx-hint wx-${h.cls}" role="status">${h.kind === 'frost' ? '❄️' : '☀️'} ${esc(h.text)}</div>`).join('')}
     ${repotReminder(p) ? `<div class="ai-box" style="margin:-4px 0 14px">🪴 <strong>Zeit zum Umtopfen</strong> – ${esc(p.type)} am besten alle ${repotDue(p).years} Jahr${repotDue(p).years === 1 ? '' : 'e'} im Frühjahr in einen 2–4 cm größeren Topf setzen.<div class="row" style="margin-top:8px;gap:8px"><button class="btn-primary btn-sm" data-drepot="${p.id}">Heute umgetopft</button><button class="btn-ghost btn-sm" data-snooze="${p.id}">Später erinnern</button></div></div>` : ''}
     ${propagationNow(p) ? `<div class="ai-box" style="margin:-4px 0 14px">✂️ <strong>Gute Zeit für Ableger:</strong> ${esc(propagationNow(p).how)}</div>` : ''}
@@ -625,12 +674,13 @@ async function checkAndNotify() {
 }
 
 // ─── MEHR / EINSTELLUNGEN ────────────────────────────────────────────
+function renderSmartHomePill() { const t = smartHomeStatusText(); $('smarthome-pill').textContent = t; $('smarthome-pill').className = `status-pill${t === 'Aus' ? '' : /offline|nicht/.test(t) ? ' warn' : ' ok'}`; }
 function renderPushPill() { const t = pushStatusText(); $('push-pill').textContent = t; $('push-pill').className = `status-pill${t === 'An' ? ' ok' : ''}`; }
 function renderWeatherPill() { const t = weatherStatusText(); $('weather-pill').textContent = t; $('weather-pill').className = `status-pill${t.startsWith('An') ? ' ok' : ''}`; }
 function renderHouseholdSub() { $('household-sub').textContent = account.household ? `${account.household.name || 'Haushalt'} · ${account.household.members?.length || 1} Mitglied${(account.household.members?.length || 1) === 1 ? '' : 'er'}` : 'Mit Haushalt oder WG zusammen pflegen'; }
 async function renderMore() {
   $('app-version').textContent = `v${APP_VERSION}`;
-  renderWeatherPill(); renderHouseholdSub(); renderPushPill();
+  renderWeatherPill(); renderHouseholdSub(); renderPushPill(); renderSmartHomePill();
   const pill = $('notif-pill'), sub = $('notif-sub');
   if (typeof Notification === 'undefined') { pill.textContent = 'Nicht verfügbar'; sub.textContent = 'Dieser Browser unterstützt keine Benachrichtigungen.'; }
   else if (Notification.permission === 'granted') { pill.textContent = 'An'; pill.className = 'status-pill ok'; sub.textContent = 'Beim Öffnen der App wirst du an fällige Pflanzen erinnert.'; }
@@ -710,7 +760,34 @@ async function importBackup(file) {
 }
 async function applyTheme(val) {
   if (val === 'auto') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = val;
+  try { localStorage.setItem('pfl_theme', val); } catch { /* */ }
   await store.setSetting('theme', val);
+}
+
+// ─── BARRIEREFREIHEIT ────────────────────────────────────────────────
+let a11y = normalizeA11y(null);
+function syncA11yControls() {
+  $('a11y-text').value = a11y.text; $('a11y-contrast').checked = a11y.contrast; $('a11y-touch').checked = a11y.bigTargets; $('a11y-simple').checked = a11y.simple;
+  const sys = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  $('a11y-motion').checked = a11y.reduceMotion ?? sys;
+  $('a11y-motion-sub').textContent = a11y.reduceMotion == null && sys ? 'Aus dem System übernommen – keine Übergänge und Bewegungen' : 'Keine Übergänge und Bewegungen';
+}
+async function loadA11y() {
+  a11y = normalizeA11y(await store.getSetting(A11Y_KEY, null));
+  applyA11y(a11y); syncA11yControls(); renderPlants();
+}
+async function changeA11y(patch) {
+  a11y = normalizeA11y({ ...a11y, ...patch });
+  applyA11y(a11y); syncA11yControls(); renderPlants();
+  await store.setSetting(A11Y_KEY, a11y);
+}
+function bindA11y() {
+  $('a11y-text').onchange = e => changeA11y({ text: e.target.value });
+  $('a11y-contrast').onchange = e => changeA11y({ contrast: e.target.checked });
+  $('a11y-motion').onchange = e => changeA11y({ reduceMotion: e.target.checked });
+  $('a11y-touch').onchange = e => changeA11y({ bigTargets: e.target.checked });
+  $('a11y-simple').onchange = e => { changeA11y({ simple: e.target.checked }); if (e.target.checked) toast('📋 Vereinfachte Ansicht an – unter „Mein Garten“ siehst du nur, was heute zu tun ist'); };
+  $('plant-grid').addEventListener('click', e => { if (e.target.closest('#simple-off')) changeA11y({ simple: false }); });
 }
 
 // ─── KONTO ───────────────────────────────────────────────────────────
@@ -762,6 +839,8 @@ async function reloadAll() {
   const theme = await store.getSetting('theme', 'auto');
   if (theme === 'auto') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = theme;
   $('theme-select').value = theme;
+  try { localStorage.setItem('pfl_theme', theme); } catch { /* */ }
+  await loadA11y();
 }
 async function accountLogout() {
   // Abbrechen/Escape bricht nur ab – das Löschen lokaler Daten ist eine eigene, ausdrückliche Entscheidung.
@@ -860,7 +939,7 @@ function bindEvents() {
     else if (t.dataset.dfert) { await markFertilized(t.dataset.dfert); $('detail-dialog').close(); }
     else if (t.dataset.edit) openEditModal(t.dataset.edit);
     else if (t.dataset.care) openCare(t.dataset.care);
-    else if (t.classList.contains('tab') && t.dataset.tab) { activeTab = t.dataset.tab; document.querySelectorAll('#plants-tabs .tab').forEach(x => x.classList.toggle('active', x === t)); t.scrollIntoView({ inline: 'nearest', block: 'nearest', behavior: 'smooth' }); renderPlants(); }
+    else if (t.classList.contains('tab') && t.dataset.tab) { activeTab = t.dataset.tab; document.querySelectorAll('#plants-tabs .tab').forEach(x => { x.classList.toggle('active', x === t); x.setAttribute('aria-selected', String(x === t)); }); t.scrollIntoView({ inline: 'nearest', block: 'nearest', behavior: 'smooth' }); renderPlants(); }
   });
   document.addEventListener('keydown', e => { const c = e.target.closest?.('.plant-card'); if (c && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); selectMode ? toggleSelected(c.dataset.open) : openDetail(c.dataset.open); } if (e.key === 'Escape' && selectMode && !document.querySelector('dialog[open]')) setSelectMode(false); });
   $('select-btn').onclick = () => setSelectMode(!selectMode);
@@ -922,6 +1001,9 @@ function bindEvents() {
   $('push-btn').onclick = async () => { await initPush({ getPlants: () => plants }).catch(() => {}); setPushContext({ hasLawn: plants.some(hasMow) }); await openPushSettings(); };
   document.addEventListener('close', e => { if (e.target.id === 'push-dialog') renderPushPill(); }, true);
   $('weather-btn').onclick = async () => { await openWeatherSettings(); };
+  $('smarthome-btn').onclick = async () => { await openSmartHomeSettings(); };
+  $('f-ha-all').onchange = () => fillSensorField({ ...(plants.find(x => x.id === editingId) || {}), haSensor: $('f-ha').value || undefined, haThreshold: Number($('f-ha-th').value) || undefined }, true);
+  document.addEventListener('close', e => { if (e.target.id === 'smarthome-dialog') { renderSmartHomePill(); renderPlants(); } }, true);
   $('vacation-btn').onclick = () => openVacation({ getPlants: () => plants, markWatered: markWateredMany });
   $('ical-btn').onclick = () => openICalExport({ getPlants: () => plants });
   document.addEventListener('close', e => { if (e.target.id === 'weather-dialog') { renderWeatherPill(); initWeather({ getPlants: () => plants, markWatered: markWateredMany, onUpdate: () => renderPlants() }).then(renderWeatherPill); } }, true);
@@ -957,6 +1039,8 @@ async function init() {
   const theme = await store.getSetting('theme', 'auto');
   if (theme !== 'auto') document.documentElement.dataset.theme = theme;
   $('theme-select').value = theme;
+  try { localStorage.setItem('pfl_theme', theme); } catch { /* */ }
+  await loadA11y();
   $('room-list').innerHTML = ROOMS.map(r => `<option value="${r}">`).join('');
   $('f-light').innerHTML = Object.entries(LIGHT_LEVELS).map(([k, v]) => `<label><input type="radio" name="light" value="${k}"><span>${v.label} (${v.example})</span></label>`).join('');
   const migrated = await store.migrateLegacy();
@@ -966,7 +1050,7 @@ async function init() {
   await account.init().catch(e => console.warn('Konto:', e));
   plants = await store.all('plants');
   for (const p of plants) { if (!PLANT_DB[p.type]) { const fixed = resolvePlantName(p.type) || (p.type === 'Leuchterblume' ? 'Klivie' : null); if (fixed) { p.type = fixed; await store.put('plants', p); } } }
-  bindEvents();
+  bindEvents(); bindA11y();
   initScan(); initFinder(); await initWishlist();
   renderPlants();
   const view = new URLSearchParams(location.search).get('view');
@@ -977,6 +1061,7 @@ async function init() {
   api.health().then(() => { /* Status für Scan vorbereiten */ });
   checkAndNotify();
   initWeather({ getPlants: () => plants, markWatered: markWateredMany, onUpdate: () => renderPlants() }).then(renderWeatherPill).catch(() => {});
+  initSmartHome({ getPlants: () => plants, onUpdate: () => { renderPlants(); renderSmartHomePill(); }, markWateredBySensor }).then(renderSmartHomePill).catch(() => {});
   initPush({ getPlants: () => plants }).then(renderPushPill).catch(() => {});
   if (analytics.needsConsent) askConsent();
   analytics.track('app_open', { plants: plants.length, wishes: getWishlist().length, standalone: matchMedia('(display-mode: standalone)').matches, theme: document.documentElement.dataset.theme || 'auto', view: view || 'plants' });

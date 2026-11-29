@@ -16,6 +16,13 @@
 <link rel="stylesheet" href="css/fonts.css">
 <link rel="stylesheet" href="css/app.css">
 <link rel="stylesheet" href="css/features.css">
+<script>
+/* Barrierefreiheit früh anwenden (kein Aufblitzen) – Gegenstück: js/a11y.js */
+(function(){try{var c=JSON.parse(localStorage.getItem('pfl_a11y')||'{}'),h=document.documentElement,sys=matchMedia('(prefers-reduced-motion: reduce)').matches;
+if(c.text==='large'||c.text==='xlarge')h.setAttribute('data-text',c.text);if(c.contrast===true)h.setAttribute('data-contrast','high');
+h.setAttribute('data-motion',(typeof c.reduceMotion==='boolean'?c.reduceMotion:sys)?'reduce':'full');if(c.bigTargets===true)h.setAttribute('data-touch','large');if(c.simple===true)h.setAttribute('data-simple','1');
+var t=localStorage.getItem('pfl_theme');if(t==='light'||t==='dark')h.setAttribute('data-theme',t);}catch(e){}})();
+</script>
 </head>
 <body>
 
@@ -36,11 +43,11 @@
     </div>
   </div>
   <div class="tabs-row" id="plants-tabs">
-    <div class="tabs" role="tablist">
-      <button class="tab active" data-tab="all">Alle</button>
-      <button class="tab" data-tab="water">💧 Gießen</button>
-      <button class="tab" data-tab="fert">🌱 Düngen</button>
-      <button class="tab" data-tab="rooms">📍 Nach Raum</button>
+    <div class="tabs" role="tablist" aria-label="Pflanzen filtern">
+      <button class="tab active" data-tab="all" role="tab" aria-selected="true">Alle</button>
+      <button class="tab" data-tab="water" role="tab" aria-selected="false">💧 Gießen</button>
+      <button class="tab" data-tab="fert" role="tab" aria-selected="false">🌱 Düngen</button>
+      <button class="tab" data-tab="rooms" role="tab" aria-selected="false">📍 Nach Raum</button>
     </div>
   </div>
 </header>
@@ -53,7 +60,7 @@
       <button class="btn-primary btn-sm" id="install-btn">Installieren</button>
       <button class="close-btn" id="install-dismiss" aria-label="Ausblenden">✕</button>
     </div>
-    <div id="summary" hidden></div>
+    <div id="summary" role="region" aria-label="Pflegeübersicht" hidden></div>
     <div class="list-bar" id="list-bar" hidden>
       <div class="search-field">
         <span class="search-icon" aria-hidden="true">🔍</span>
@@ -198,62 +205,77 @@
 
     <div class="section-title">Konto</div>
     <div class="list-card">
-      <button class="list-item" id="account-btn"><span class="li-icon">👤</span><span class="li-text"><span id="account-title">Gast</span><div class="li-sub" id="account-sub">Daten nur auf diesem Gerät · Anmelden für alle Geräte</div></span><span class="status-pill" id="account-pill">Gast</span><span class="muted">›</span></button>
-      <button class="list-item" id="household-btn"><span class="li-icon">🏡</span><span class="li-text">Gemeinsamer Garten<div class="li-sub" id="household-sub">Mit Haushalt oder WG zusammen pflegen</div></span><span class="muted">›</span></button>
+      <button class="list-item" id="account-btn"><span class="li-icon" aria-hidden="true">👤</span><span class="li-text"><span id="account-title">Gast</span><div class="li-sub" id="account-sub">Daten nur auf diesem Gerät · Anmelden für alle Geräte</div></span><span class="status-pill" id="account-pill">Gast</span><span class="muted">›</span></button>
+      <button class="list-item" id="household-btn"><span class="li-icon" aria-hidden="true">🏡</span><span class="li-text">Gemeinsamer Garten<div class="li-sub" id="household-sub">Mit Haushalt oder WG zusammen pflegen</div></span><span class="muted">›</span></button>
     </div>
 
     <div class="section-title">Daten & Geräte</div>
     <div class="list-card">
-      <button class="list-item" id="backup-menu-btn"><span class="li-icon">💾</span><span class="li-text">Sicherung & Gerätewechsel<div class="li-sub">Exportieren, teilen oder importieren</div></span><span class="muted">›</span></button>
+      <button class="list-item" id="backup-menu-btn"><span class="li-icon" aria-hidden="true">💾</span><span class="li-text">Sicherung & Gerätewechsel<div class="li-sub">Exportieren, teilen oder importieren</div></span><span class="muted">›</span></button>
     </div>
 
     <div class="section-title">Erinnerungen</div>
     <div class="list-card">
-      <button class="list-item" id="notif-enable-btn"><span class="li-icon">🔔</span><span class="li-text">Benachrichtigungen<div class="li-sub" id="notif-sub">Beim Öffnen der App an fällige Pflanzen erinnern</div></span><span class="status-pill" id="notif-pill">Aus</span></button>
-      <button class="list-item" id="push-btn"><span class="li-icon">📲</span><span class="li-text">Push-Erinnerungen<div class="li-sub">Auch wenn die App geschlossen ist – du wählst, wofür</div></span><span class="status-pill" id="push-pill">Aus</span><span class="muted">›</span></button>
-      <button class="list-item" id="weather-btn"><span class="li-icon">🌦️</span><span class="li-text">Regen-Hinweise für Garten & Balkon<div class="li-sub">Beim Öffnen der App: Regen, Frost</div></span><span class="status-pill" id="weather-pill">Aus</span><span class="muted">›</span></button>
+      <button class="list-item" id="notif-enable-btn"><span class="li-icon" aria-hidden="true">🔔</span><span class="li-text">Benachrichtigungen<div class="li-sub" id="notif-sub">Beim Öffnen der App an fällige Pflanzen erinnern</div></span><span class="status-pill" id="notif-pill">Aus</span></button>
+      <button class="list-item" id="push-btn"><span class="li-icon" aria-hidden="true">📲</span><span class="li-text">Push-Erinnerungen<div class="li-sub">Auch wenn die App geschlossen ist – du wählst, wofür</div></span><span class="status-pill" id="push-pill">Aus</span><span class="muted">›</span></button>
+      <button class="list-item" id="weather-btn"><span class="li-icon" aria-hidden="true">🌦️</span><span class="li-text">Regen-Hinweise für Garten & Balkon<div class="li-sub">Beim Öffnen der App: Regen, Frost</div></span><span class="status-pill" id="weather-pill">Aus</span><span class="muted">›</span></button>
+    </div>
+
+    <div class="section-title">Smart Home</div>
+    <div class="list-card">
+      <button class="list-item" id="smarthome-btn"><span class="li-icon" aria-hidden="true">🏠</span><span class="li-text">Home Assistant<div class="li-sub">Bodenfeuchte-Sensoren steuern das Gießen</div></span><span class="status-pill" id="smarthome-pill">Aus</span><span class="muted">›</span></button>
     </div>
 
     <div class="section-title">Planen & Teilen</div>
     <div class="list-card">
-      <button class="list-item" id="vacation-btn"><span class="li-icon">🧳</span><span class="li-text">Urlaubsmodus<div class="li-sub">Was vorher gießen, Pflegeanleitung für Helfer, Selbstbewässerung</div></span><span class="muted">›</span></button>
-      <button class="list-item" id="ical-btn"><span class="li-icon">📅</span><span class="li-text">Kalender-Export<div class="li-sub">Gieß- und Düngetermine als .ics-Datei</div></span><span class="muted">›</span></button>
+      <button class="list-item" id="vacation-btn"><span class="li-icon" aria-hidden="true">🧳</span><span class="li-text">Urlaubsmodus<div class="li-sub">Was vorher gießen, Pflegeanleitung für Helfer, Selbstbewässerung</div></span><span class="muted">›</span></button>
+      <button class="list-item" id="ical-btn"><span class="li-icon" aria-hidden="true">📅</span><span class="li-text">Kalender-Export<div class="li-sub">Gieß- und Düngetermine als .ics-Datei</div></span><span class="muted">›</span></button>
     </div>
 
     <div class="section-title">KI-Erkennung</div>
     <div class="list-card">
-      <div class="list-item" style="cursor:default"><span class="li-icon">🔍</span><span class="li-text">Erkennungs-Server<div class="li-sub" id="api-sub">Prüfe Verbindung…</div></span><span class="status-pill" id="api-pill">…</span></div>
-      <button class="list-item" id="api-settings-btn"><span class="li-icon">⚙️</span><span class="li-text">Zugangscode<div class="li-sub">Eintragen, falls der Server einen Code verlangt</div></span></button>
+      <div class="list-item" style="cursor:default"><span class="li-icon" aria-hidden="true">🔍</span><span class="li-text">Erkennungs-Server<div class="li-sub" id="api-sub">Prüfe Verbindung…</div></span><span class="status-pill" id="api-pill">…</span></div>
+      <button class="list-item" id="api-settings-btn"><span class="li-icon" aria-hidden="true">⚙️</span><span class="li-text">Zugangscode<div class="li-sub">Eintragen, falls der Server einen Code verlangt</div></span></button>
     </div>
 
     <div class="section-title">Datenschutz</div>
     <div class="list-card">
-      <button class="list-item" id="privacy-menu-btn"><span class="li-icon">📊</span><span class="li-text">Nutzungsstatistik & Cookies<div class="li-sub">Einwilligung ansehen und ändern</div></span><span class="status-pill" id="analytics-pill">Aus</span><span class="muted">›</span></button>
+      <button class="list-item" id="privacy-menu-btn"><span class="li-icon" aria-hidden="true">📊</span><span class="li-text">Nutzungsstatistik & Cookies<div class="li-sub">Einwilligung ansehen und ändern</div></span><span class="status-pill" id="analytics-pill">Aus</span><span class="muted">›</span></button>
     </div>
 
     <div class="section-title">Darstellung</div>
     <div class="list-card">
-      <div class="list-item" style="cursor:default"><span class="li-icon">🌗</span><span class="li-text">Design</span>
-        <select id="theme-select" class="select-sm"><option value="auto">System</option><option value="light">Hell</option><option value="dark">Dunkel</option></select></div>
+      <div class="list-item" style="cursor:default"><span class="li-icon" aria-hidden="true">🌗</span><span class="li-text">Design</span>
+        <select id="theme-select" class="select-sm" aria-label="Design"><option value="auto">System</option><option value="light">Hell</option><option value="dark">Dunkel</option></select></div>
+    </div>
+
+    <div class="section-title">Barrierefreiheit</div>
+    <div class="list-card" id="a11y-card" role="group" aria-label="Barrierefreiheit">
+      <div class="list-item" style="cursor:default"><span class="li-icon" aria-hidden="true">🔠</span><label class="li-text" for="a11y-text">Textgröße<div class="li-sub">Gilt für die ganze App</div></label>
+        <select id="a11y-text" class="select-sm"><option value="normal">Normal</option><option value="large">Groß</option><option value="xlarge">Sehr groß</option></select></div>
+      <label class="list-item" style="cursor:pointer"><span class="li-icon" aria-hidden="true">◐</span><span class="li-text">Hoher Kontrast<div class="li-sub">Kräftigere Schrift- und Randfarben</div></span><input type="checkbox" id="a11y-contrast" class="a11y-check"></label>
+      <label class="list-item" style="cursor:pointer"><span class="li-icon" aria-hidden="true">🐢</span><span class="li-text">Animationen reduzieren<div class="li-sub" id="a11y-motion-sub">Keine Übergänge und Bewegungen</div></span><input type="checkbox" id="a11y-motion" class="a11y-check"></label>
+      <label class="list-item" style="cursor:pointer"><span class="li-icon" aria-hidden="true">👆</span><span class="li-text">Größere Tippflächen<div class="li-sub">Schaltflächen mindestens 48 px hoch</div></span><input type="checkbox" id="a11y-touch" class="a11y-check"></label>
+      <label class="list-item" style="cursor:pointer"><span class="li-icon" aria-hidden="true">📋</span><span class="li-text">Vereinfachte Ansicht<div class="li-sub">Mein Garten zeigt nur „Heute zu tun“ mit großen Knöpfen</div></span><input type="checkbox" id="a11y-simple" class="a11y-check"></label>
     </div>
 
     <div class="section-title">Über</div>
     <div class="list-card">
-      <div class="list-item" style="cursor:default"><span class="li-icon">🌿</span><span class="li-text">Pflanzenpflege <span id="app-version" class="muted"></span><div class="li-sub">Als Gast bleiben alle Daten auf deinem Gerät; mit Konto werden sie auf dem Server abgeglichen. Fotos werden für die Erkennung an den Server gesendet.</div></span></div>
-      <a class="list-item" href="datenschutz.html"><span class="li-icon">🔒</span><span class="li-text">Datenschutzerklärung<div class="li-sub">Welche Daten wohin gehen</div></span><span class="muted">›</span></a>
-      <a class="list-item" href="impressum.html"><span class="li-icon">📄</span><span class="li-text">Impressum<div class="li-sub">Anbieterkennzeichnung</div></span><span class="muted">›</span></a>
-      <a class="list-item" href="bildnachweise.html"><span class="li-icon">🖼</span><span class="li-text">Bildnachweise<div class="li-sub">Pflanzenfotos aus Wikimedia Commons</div></span><span class="muted">›</span></a>
+      <div class="list-item" style="cursor:default"><span class="li-icon" aria-hidden="true">🌿</span><span class="li-text">Pflanzenpflege <span id="app-version" class="muted"></span><div class="li-sub">Als Gast bleiben alle Daten auf deinem Gerät; mit Konto werden sie auf dem Server abgeglichen. Fotos werden für die Erkennung an den Server gesendet.</div></span></div>
+      <a class="list-item" href="datenschutz.html"><span class="li-icon" aria-hidden="true">🔒</span><span class="li-text">Datenschutzerklärung<div class="li-sub">Welche Daten wohin gehen</div></span><span class="muted">›</span></a>
+      <a class="list-item" href="impressum.html"><span class="li-icon" aria-hidden="true">📄</span><span class="li-text">Impressum<div class="li-sub">Anbieterkennzeichnung</div></span><span class="muted">›</span></a>
+      <a class="list-item" href="bildnachweise.html"><span class="li-icon" aria-hidden="true">🖼</span><span class="li-text">Bildnachweise<div class="li-sub">Pflanzenfotos aus Wikimedia Commons</div></span><span class="muted">›</span></a>
     </div>
   </section>
 </main>
 
 <!-- BOTTOM NAV -->
 <nav id="nav" aria-label="Hauptnavigation">
-  <button class="nav-btn active" data-nav="plants"><span class="nav-icon">🪴</span>Mein Garten<span class="badge" id="nav-badge" hidden>0</span></button>
-  <button class="nav-btn" data-nav="scan"><span class="nav-icon">📷</span>Scan</button>
-  <button class="nav-btn" data-nav="finder"><span class="nav-icon">🔍</span>Finder</button>
-  <button class="nav-btn" data-nav="wishlist"><span class="nav-icon">💜</span>Wünsche</button>
-  <button class="nav-btn" data-nav="more"><span class="nav-icon">⋯</span>Mehr</button>
+  <button class="nav-btn active" data-nav="plants"><span class="nav-icon" aria-hidden="true">🪴</span>Mein Garten<span class="badge" id="nav-badge" hidden>0</span></button>
+  <button class="nav-btn" data-nav="scan"><span class="nav-icon" aria-hidden="true">📷</span>Scan</button>
+  <button class="nav-btn" data-nav="finder"><span class="nav-icon" aria-hidden="true">🔍</span>Finder</button>
+  <button class="nav-btn" data-nav="wishlist"><span class="nav-icon" aria-hidden="true">💜</span>Wünsche</button>
+  <button class="nav-btn" data-nav="more"><span class="nav-icon" aria-hidden="true">⋯</span>Mehr</button>
 </nav>
 
 <!-- PFLANZE HINZUFÜGEN / BEARBEITEN -->
@@ -299,6 +321,15 @@
           <div class="form-group"><label for="f-fint">Düngen alle … Tage</label><input id="f-fint" type="number" min="1" max="180" placeholder="Standard der Art"></div>
         </div>
       </details>
+      <details id="f-ha-group" hidden>
+        <summary class="muted" style="cursor:pointer;margin-bottom:10px">Smart Home: Bodenfeuchte-Sensor (optional)</summary>
+        <div class="form-row">
+          <div class="form-group"><label for="f-ha">Sensor</label><select id="f-ha"></select></div>
+          <div class="form-group"><label for="f-ha-th">Gießen unter … %</label><input id="f-ha-th" type="number" min="1" max="99" inputmode="numeric" placeholder="30"></div>
+        </div>
+        <label class="ics-opt" style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="f-ha-all" style="width:20px;height:20px;accent-color:var(--accent)"> Alle Sensoren zeigen</label>
+        <small class="muted" id="f-ha-hint"></small>
+      </details>
       <div class="form-group"><label for="f-notes">Notizen</label><textarea id="f-notes" rows="2" placeholder="Steckling von …, Standortwechsel …"></textarea></div>
       <input type="hidden" id="f-edit-id">
     </form>
@@ -318,7 +349,7 @@
   <div class="modal-footer"><button class="btn-ghost" id="finder-dlg-wish">💜 Wunschliste</button><button class="btn-primary" id="finder-dlg-add">🪴 Habe ich</button></div>
 </dialog>
 
-<dialog id="detail-dialog" aria-label="Pflanzendetails">
+<dialog id="detail-dialog" aria-labelledby="d-name">
   <div id="detail-hero" class="detail-hero"></div>
   <button class="close-btn detail-close" data-close="detail-dialog" aria-label="Schließen">✕</button>
   <div class="modal-header">
@@ -396,10 +427,10 @@
     </div>
     <div id="account-user" hidden>
       <div class="list-card sub-menu">
-        <div class="list-item" style="cursor:default"><span class="li-icon">🔄</span><span class="li-text">Synchronisierung<div class="li-sub" id="acc-sync-sub">–</div></span><button type="button" class="btn-ghost btn-sm" id="acc-sync-now">Jetzt</button></div>
-        <button class="list-item" id="acc-pw-change"><span class="li-icon">🔑</span><span class="li-text">Passwort ändern</span></button>
-        <button class="list-item" id="acc-logout"><span class="li-icon">🚪</span><span class="li-text">Abmelden<div class="li-sub">Weiter als Gast auf diesem Gerät</div></span></button>
-        <button class="list-item" id="acc-delete"><span class="li-icon">🗑</span><span class="li-text" style="color:var(--overdue)">Konto löschen<div class="li-sub">Entfernt alle Daten vom Server</div></span></button>
+        <div class="list-item" style="cursor:default"><span class="li-icon" aria-hidden="true">🔄</span><span class="li-text">Synchronisierung<div class="li-sub" id="acc-sync-sub">–</div></span><button type="button" class="btn-ghost btn-sm" id="acc-sync-now">Jetzt</button></div>
+        <button class="list-item" id="acc-pw-change"><span class="li-icon" aria-hidden="true">🔑</span><span class="li-text">Passwort ändern</span></button>
+        <button class="list-item" id="acc-logout"><span class="li-icon" aria-hidden="true">🚪</span><span class="li-text">Abmelden<div class="li-sub">Weiter als Gast auf diesem Gerät</div></span></button>
+        <button class="list-item" id="acc-delete"><span class="li-icon" aria-hidden="true">🗑</span><span class="li-text" style="color:var(--overdue)">Konto löschen<div class="li-sub">Entfernt alle Daten vom Server</div></span></button>
       </div>
     </div>
     <div id="account-result" aria-live="polite"></div>
@@ -411,9 +442,9 @@
   <div class="modal-header"><div><span class="modal-title" id="backup-title">Sicherung & Gerätewechsel</span><div class="muted">Alle Pflanzen, Fotos und Wünsche in einer Datei</div></div><button class="close-btn" data-close="backup-dialog" aria-label="Schließen">✕</button></div>
   <div class="modal-body">
     <div class="list-card sub-menu">
-      <button class="list-item" id="export-btn"><span class="li-icon">⬇️</span><span class="li-text">Sicherung exportieren<div class="li-sub">JSON-Datei auf diesem Gerät speichern</div></span></button>
-      <button class="list-item" id="share-btn" hidden><span class="li-icon">📤</span><span class="li-text">Sicherung teilen<div class="li-sub">Direkt an ein anderes Gerät senden (AirDrop, Nearby, Messenger)</div></span></button>
-      <button class="list-item" id="import-btn"><span class="li-icon">⬆️</span><span class="li-text">Sicherung importieren<div class="li-sub">Daten von einem anderen Gerät übernehmen</div></span></button>
+      <button class="list-item" id="export-btn"><span class="li-icon" aria-hidden="true">⬇️</span><span class="li-text">Sicherung exportieren<div class="li-sub">JSON-Datei auf diesem Gerät speichern</div></span></button>
+      <button class="list-item" id="share-btn" hidden><span class="li-icon" aria-hidden="true">📤</span><span class="li-text">Sicherung teilen<div class="li-sub">Direkt an ein anderes Gerät senden (AirDrop, Nearby, Messenger)</div></span></button>
+      <button class="list-item" id="import-btn"><span class="li-icon" aria-hidden="true">⬆️</span><span class="li-text">Sicherung importieren<div class="li-sub">Daten von einem anderen Gerät übernehmen</div></span></button>
     </div>
     <input type="file" id="import-file" accept="application/json,.json,text/plain,.txt" hidden>
   </div>
@@ -424,10 +455,10 @@
   <div class="modal-header"><span class="modal-title" id="privacy-title">Nutzungsstatistik & Cookies</span><button class="close-btn" data-close="privacy-dialog" aria-label="Schließen">✕</button></div>
   <div class="modal-body">
     <div class="list-card sub-menu">
-      <label class="list-item" style="cursor:pointer"><span class="li-icon">📊</span><span class="li-text">Anonyme Nutzungsstatistik<div class="li-sub">Welche Funktionen und Pflanzenarten genutzt werden – ohne Fotos, Namen, Notizen oder IP-Adresse. Hilft, die App zu verbessern.</div></span><input type="checkbox" id="analytics-toggle" style="width:20px;height:20px;accent-color:var(--accent);flex-shrink:0"></label>
-      <button class="list-item" id="analytics-reset"><span class="li-icon">🔀</span><span class="li-text">Zufällige Kennung erneuern<div class="li-sub">Trennt künftige Ereignisse von bisherigen</div></span></button>
-      <div class="list-item" style="cursor:default"><span class="li-icon">🍪</span><span class="li-text">Cookies<div class="li-sub">Die App setzt keine Cookies. Deine Pflanzen und Einstellungen liegen nur im Speicher dieses Geräts – das ist für die Funktion nötig und braucht keine Einwilligung.</div></span></div>
-      <a class="list-item" href="datenschutz.html"><span class="li-icon">🔒</span><span class="li-text">Datenschutzerklärung</span><span class="muted">›</span></a>
+      <label class="list-item" style="cursor:pointer"><span class="li-icon" aria-hidden="true">📊</span><span class="li-text">Anonyme Nutzungsstatistik<div class="li-sub">Welche Funktionen und Pflanzenarten genutzt werden – ohne Fotos, Namen, Notizen oder IP-Adresse. Hilft, die App zu verbessern.</div></span><input type="checkbox" id="analytics-toggle" style="width:20px;height:20px;accent-color:var(--accent);flex-shrink:0"></label>
+      <button class="list-item" id="analytics-reset"><span class="li-icon" aria-hidden="true">🔀</span><span class="li-text">Zufällige Kennung erneuern<div class="li-sub">Trennt künftige Ereignisse von bisherigen</div></span></button>
+      <div class="list-item" style="cursor:default"><span class="li-icon" aria-hidden="true">🍪</span><span class="li-text">Cookies<div class="li-sub">Die App setzt keine Cookies. Deine Pflanzen und Einstellungen liegen nur im Speicher dieses Geräts – das ist für die Funktion nötig und braucht keine Einwilligung.</div></span></div>
+      <a class="list-item" href="datenschutz.html"><span class="li-icon" aria-hidden="true">🔒</span><span class="li-text">Datenschutzerklärung</span><span class="muted">›</span></a>
     </div>
   </div>
 </dialog>
@@ -461,19 +492,19 @@
 </dialog>
 
 <!-- BESTÄTIGUNG -->
-<dialog id="confirm-dialog" aria-label="Bestätigung">
+<dialog id="confirm-dialog" role="alertdialog" aria-label="Bestätigung">
   <div class="modal-body"><p class="confirm-msg"></p></div>
   <div class="modal-footer"><button class="btn-ghost confirm-cancel">Abbrechen</button><button class="btn-primary confirm-ok">OK</button></div>
 </dialog>
 
 <!-- PFLEGEHINWEISE -->
-<div id="notif-panel" class="panel" hidden>
+<div id="notif-panel" class="panel" role="region" aria-label="Pflegehinweise" hidden>
   <div class="panel-title">🔔 Pflegehinweise</div>
   <div id="notif-list"></div>
 </div>
 
-<div id="toast-container" aria-live="polite"></div>
-<div id="update-bar" hidden><span>Eine neue Version ist verfügbar.</span><button id="update-btn">Aktualisieren</button></div>
+<div id="toast-container" role="status" aria-live="polite" aria-atomic="false"></div>
+<div id="update-bar" role="status" aria-live="polite" hidden><span>Eine neue Version ist verfügbar.</span><button id="update-btn">Aktualisieren</button></div>
 
 <script type="module" src="js/app.js"></script>
 </body>

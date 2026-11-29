@@ -139,6 +139,8 @@ Es werden nur Endpunkte der bekannten Push-Dienste (Google, Mozilla, Apple, Micr
 ## Regen-Hinweise, Urlaubsmodus, Kalender
 
 - **Regen-Hinweise** (`js/weather.js`, opt-in): nur für Balkon-/Gartenpflanzen (`indoor:false` oder Raum wie „Balkon“). Beim Öffnen der App Hinweis bei Regen seit gestern, angesagtem Regen oder Frost. Daten von Open-Meteo (ohne Schlüssel), Koordinaten auf ca. 1 km gerundet, Ort nur auf dem Gerät gespeichert. Test: `node test/weather.test.mjs`.
+- **Smart Home / Home Assistant** (`js/smarthome.js`, opt-in): Bodenfeuchte-Sensoren (`GET /api/states`, Bearer-Token) pro Pflanze zuordnen (`haSensor`, Grenzwert `haThreshold`, Standard 30 %). Frische Messwerte (15-min-Cache, bis 6 h Offline-Toleranz) ersetzen den Gießplan; ohne Daten gilt der Zeitplan. Anstieg um ≥ 15 Punkte trägt „gegossen (Sensor)“ ein. Adresse und Token liegen nur lokal (`local:smarthome`) – nicht in Sicherung/Sync. In Home Assistant muss `http: cors_allowed_origins` die App-Adresse enthalten. Test: `node test/smarthome.test.mjs`.
+- **Barrierefreiheit** (`js/a11y.js`, Mehr → Barrierefreiheit): Textgröße (Normal/Groß/Sehr groß über Root-`rem`), hoher Kontrast, Animationen reduzieren (übernimmt `prefers-reduced-motion`), größere Tippflächen, vereinfachte „Heute zu tun“-Ansicht. Wird per `data-*` auf `<html>` gesetzt, früh über ein Inline-Skript (localStorage-Kopie `pfl_a11y`), gesichert und synchronisiert.
 - **Urlaubsmodus** (`js/vacation.js`): was vor der Abreise gegossen werden muss, wer durchhält, wer Hilfe braucht (mit Terminen); Pflegeanleitung für Helfer teilen/drucken; Anleitungen zur Selbstbewässerung (DIY).
 - **Kalender-Export** (`js/ical.js`): Gieß-, Dünge- und Mähtermine der nächsten Wochen als `.ics`. Test: `node test/vacation.test.mjs`.
 

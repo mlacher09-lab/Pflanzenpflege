@@ -150,7 +150,10 @@ export function repotPause(p) {
   return left > 0 ? { until, left, days: rp } : null;
 }
 export const waterPaused = p => !p.waterInterval && !!PLANT_DB[p.type]?.wpause?.includes(season());
-export const waterStatus = p => waterPaused(p) ? { cls: 'ok', text: `${currentSeasonName()}pause – nicht gießen`, days: 9999 } : status(p.lastWatered, effectiveWaterInterval(p), 'gegossen');
+// Bodenfeuchte-Sensor (js/smarthome.js): liefert bei frischen Messwerten einen Status, der den Gießplan ersetzt – sonst null.
+let sensorResolver = null;
+export function setSensorResolver(fn) { sensorResolver = typeof fn === 'function' ? fn : null; }
+export const waterStatus = p => (sensorResolver && p?.haSensor && sensorResolver(p)) || (waterPaused(p) ? { cls: 'ok', text: `${currentSeasonName()}pause – nicht gießen`, days: 9999 } : status(p.lastWatered, effectiveWaterInterval(p), 'gegossen'));
 /** Nächster Düngetermin (ISO) unter Beachtung von Düngepausen und Umtopfpause; null = nie / noch nie gedüngt. */
 export function nextFertDate(p) {
   const f = PLANT_DB[p.type]?.f;
