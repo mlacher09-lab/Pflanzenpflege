@@ -409,7 +409,10 @@ export function openDetail(id) {
   const w = waterStatus(p), f = fertStatus(p);
   const hero = $('detail-hero');
   const cr = !p.photo && plantImgCredit(p.type);
-  hero.innerHTML = p.photo || plantImg(p.type) ? `<img src="${p.photo || plantImg(p.type)}" alt="">${cr ? `<span class="img-credit">Bild: ${esc(cr.by)}, ${esc(cr.lic)}</span>` : ''}` : `<span>${db.e || '🪴'}</span>`;
+  const heroSrc = p.photo || plantImg(p.type);
+  hero.classList.toggle('has-img', !!heroSrc);
+  if (heroSrc) hero.style.setProperty('--hero-bg', `url("${heroSrc.startsWith('data:') ? heroSrc : new URL(heroSrc, document.baseURI).href}")`); else hero.style.removeProperty('--hero-bg');
+  hero.innerHTML = heroSrc ? `<img src="${heroSrc}" alt="">${cr ? `<span class="img-credit">Bild: ${esc(cr.by)}, ${esc(cr.lic)}</span>` : ''}` : `<span>${db.e || '🪴'}</span>`;
   $('d-name').textContent = p.nickname || p.type;
   $('d-sci').textContent = p.nickname ? `${p.type} · ${db.sci || ''}` : (db.sci || '');
   const dots = [1, 2, 3].map(i => `<span class="diff-dot ${i <= (db.d || 1) ? 'on' : ''}"></span>`).join('');

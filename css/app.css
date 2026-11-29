@@ -268,8 +268,10 @@ dialog::backdrop { background: rgba(0,0,0,.45); backdrop-filter: blur(2px); }
 .ac-item small { color: var(--text-m); font-style: italic; margin-left: auto; }
 
 /* ---------- DETAIL ---------- */
-.detail-hero { width: 100%; height: 190px; background: var(--accent-l); display: flex; align-items: center; justify-content: center; font-size: 72px; flex-shrink: 0; position: relative; }
-.detail-hero img { width: 100%; height: 190px; object-fit: cover; }
+.detail-hero { width: 100%; aspect-ratio: 4 / 3; max-height: min(58vh, 58dvh); background: var(--accent-l); display: flex; align-items: center; justify-content: center; font-size: 96px; flex-shrink: 0; position: relative; overflow: hidden; }
+.detail-hero.has-img::before { content: ''; position: absolute; inset: -24px; background: var(--hero-bg) center / cover no-repeat; filter: blur(22px) saturate(1.1); opacity: .75; }
+.detail-hero img { position: relative; width: 100%; height: 100%; object-fit: contain; object-position: center; }
+#detail-dialog .modal-header { border-bottom: none; padding-bottom: 6px; }
 .detail-plant-name { font-family: 'Playfair Display', Georgia, serif; font-size: 24px; font-weight: 600; }
 .detail-sci { font-style: italic; color: var(--text-m); font-size: 14px; }
 .next-dates { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
@@ -475,3 +477,7 @@ input.masked { -webkit-text-security: disc; text-security: disc; }
 .photo-compare figure { margin: 0; }
 .photo-compare img { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: var(--rs); display: block; background: var(--surface2); }
 .photo-compare figcaption { font-size: 12px; color: var(--text-m); margin-top: 4px; }
+
+/* Detail: Schließen-Button schwebt über dem Foto */
+#detail-dialog { position: relative; }
+.detail-close { position: absolute; top: 10px; right: 10px; z-index: 3; background: rgba(0,0,0,.5); color: #fff; }
