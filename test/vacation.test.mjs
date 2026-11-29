@@ -36,4 +36,19 @@ for (const l of long.split('\r\n')) assert.ok(Buffer.byteLength(l) <= 75);
 assert.equal(long.replace(/\r\n /g, ''), 'SUMMARY:' + '💧äö'.repeat(40));
 // stabile UID
 assert.equal(buildICS(plants, { startISO: '2026-07-10' }).match(/UID:.*/g).join(), buildICS(plants, { startISO: '2026-07-10' }).match(/UID:.*/g).join());
+
+// Düngepause: Kokospalme (moisture) wird im Herbst/Winter nicht gedüngt – Termine rücken auf den 1. März
+import { nextFertAllowed, mowInterval, fertStatus } from '../js/util.js';
+import { PLANT_DB } from '../js/plants-db.js';
+assert.equal(nextFertAllowed('Kokospalme', '2026-10-28'), '2027-03-01');
+assert.equal(nextFertAllowed('Kokospalme', '2026-08-31'), '2026-08-31');
+assert.equal(nextFertAllowed('Gummibaum', '2026-10-28'), '2026-10-28');   // foliage: nur Winter pausiert
+assert.equal(nextFertAllowed('Gummibaum', '2026-12-05'), '2027-03-01');
+const fics = buildICS([mk('k', 'Kokospalme', { lastFertilized: '2026-08-20' })], { weeks: 30, kinds: ['fert'], startISO: '2026-09-01', now: new Date('2026-09-01T08:00:00Z') });
+const fertDays = [...fics.matchAll(/DTSTART;VALUE=DATE:(\d{8})/g)].map(m => m[1]);
+assert.ok(fertDays.length > 0 && fertDays.every(d => !/^2026(09|1[0-2])/.test(d) && !/^2027(0[12])/.test(d)), fertDays.join());
+assert.equal(fertDays[0], '20270301');
+// Rasen: Mähen im Frühling, Sommer und Herbst, nicht im Winter
+assert.deepEqual(['spring', 'summer', 'autumn', 'winter'].map(s => !!mowInterval({ type: 'Rasen' }, s)), [true, true, true, false]);
+assert.ok(PLANT_DB['Rasen'].mow.autumn > 0 && !PLANT_DB['Rasen'].wpause.includes('autumn'));
 console.log('vacation tests ok');

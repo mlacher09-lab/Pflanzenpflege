@@ -6,6 +6,8 @@
 //   rp      Düngepause nach dem Umtopfen (Tage)
 //   ry      Umtopfintervall in Jahren (0 = nicht umtopfen)
 //   prop    Vermehrung: { months: beste Monate, how: Kurzanleitung } – fehlt, wenn unüblich
+//   fpause  Jahreszeiten ohne Düngung (spring|summer|autumn|winter), überschreibt den Kategorie-Standard
+//           (drought/moisture/flowering: Herbst+Winter, foliage: Winter); [] = ganzjährig düngen
 //   mow     Mähintervall in Tagen je Jahreszeit (nur Rasen)
 //   wpause  Jahreszeiten ohne Gieß-Erinnerung, z. B. ["winter"] (Rasen)
 //   lt/hm/tmp  Anzeigetexte für Licht / Luftfeuchte / Temperatur
@@ -111,7 +113,7 @@ const PLANT_BASE = {
   "Monstera": { sci:"Monstera deliciosa", e:"🌿", w:7, f:14, rp:42, ry:2, prop:{ months:[4,5,6,7,8], how:"Stecklinge mit Knoten und Luftwurzel in Wasser oder Erde bewurzeln" }, d:1, lt:"Hell, indirektes Licht", hm:"Hoch", tmp:"18–27°C",
     light:["bright","partial"], hum:2, tmin:16, tmax:28, pet:"toxic", size:"l", air:true, flower:false, cat:"moisture", aliases:["Fensterblatt","Monstera adansonii"],
     tips:["Blätter regelmäßig mit feuchtem Tuch abstauben","Im Winter auf alle 10–14 Tage reduzieren","Luftwurzeln in feuchtes Moos oder zurück in den Topf leiten","Keine direkte Mittagssonne – Blattverbrennungen"] },
-  "Orchidee": { sci:"Phalaenopsis sp.", e:"🌸", w:10, f:28, rp:28, ry:2, prop:{ months:[5,6,7], how:"Kindel (Keikis) mit eigenen Wurzeln abtrennen" }, d:2, lt:"Hell, indirektes Licht", hm:"Mittel", tmp:"16–26°C",
+  "Orchidee": { sci:"Phalaenopsis sp.", e:"🌸", w:10, f:28, rp:28, ry:2, prop:{ months:[5,6,7], how:"Kindel (Keikis) mit eigenen Wurzeln abtrennen" }, d:2, fpause:[], lt:"Hell, indirektes Licht", hm:"Mittel", tmp:"16–26°C",
     light:["bright","partial"], hum:2, tmin:16, tmax:28, pet:"safe", size:"s", air:false, flower:true, cat:"moisture", aliases:["Phalaenopsis","Schmetterlingsorchidee","Dendrobium"],
     tips:["In lichtdurchlässigem Orchideentopf kultivieren","Wurzeln grün = feucht, silbrig = gießen","Nach der Blüte Trieb bis zum zweiten Auge zurückschneiden","Kein Kalkwasser – Regenwasser ideal"] },
   "Sukkulente": { sci:"diverse Gattungen", e:"🪴", w:14, f:28, rp:56, ry:2, prop:{ months:[4,5,6,7,8], how:"Blätter oder Kopfstecklinge antrocknen lassen, auf magere Erde legen oder stecken" }, d:1, lt:"Sonnig bis hell", hm:"Niedrig", tmp:"10–30°C",
@@ -205,13 +207,13 @@ export const SEASONAL = {
   drought: {
     spring: ['Gießintervall langsam erhöhen – Wachstumsstart', 'Jetzt umtopfen und erste Düngergabe'],
     summer: ['Bei Hitze öfter prüfen, aber weiterhin mäßig gießen', 'Vor praller Mittagssonne im Hochsommer schützen'],
-    autumn: ['Gießen reduzieren – Pflanze bereitet die Winterruhe vor', 'Letzte Düngergabe im September'],
+    autumn: ['Gießen reduzieren – Pflanze bereitet die Winterruhe vor', 'Düngung im Herbst einstellen – letzte Gabe Ende August'],
     winter: ['Kaum gießen – nur alle 3–4 Wochen prüfen', 'Keine Düngung bis März', 'Kühl und hell überwintern, wenn möglich'],
   },
   moisture: {
     spring: ['Gießmenge wieder steigern, erste Düngergabe März/April', 'Guter Zeitpunkt zum Umtopfen'],
     summer: ['Regelmäßig auf Austrocknung prüfen – bei Hitze öfter gießen', 'Luftfeuchte erhöhen: besprühen oder Kiesschale mit Wasser'],
-    autumn: ['Gießen ab Oktober reduzieren', 'Düngung Ende September einstellen'],
+    autumn: ['Gießen ab Oktober reduzieren', 'Düngen ab September beenden'],
     winter: ['Weniger gießen als im Sommer, Erde aber nicht austrocknen lassen', 'Von Heizkörpern fernhalten – Heizungsluft senkt die Luftfeuchte stark'],
   },
   flowering: {

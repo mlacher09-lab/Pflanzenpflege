@@ -1,6 +1,6 @@
 // Kalender-Export (.ics, RFC 5545): Gieß-/Düng-/Mähtermine der nächsten Wochen
 import { PLANT_DB, season } from './plants-db.js';
-import { today, addDays, daysDiff, esc, toast, seasonalWater, seasonalFert, hasMow } from './util.js';
+import { today, addDays, daysDiff, esc, toast, seasonalWater, seasonalFert, nextFertAllowed, hasMow } from './util.js';
 
 const parse = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
 const KIND = {
@@ -51,7 +51,11 @@ function dueDates(p, kind, startISO, endISO) {
       if (until && daysDiff(d, until) > 0) { d = until; continue; }
     }
     const iv = ivAt(d);
-    if (!iv) { d = addDays(d, 7); continue; }   // Pause: nach einer Woche erneut prüfen
+    if (!iv) {   // Pause: Düngung springt auf den Beginn der nächsten erlaubten Jahreszeit, sonst nach einer Woche erneut prüfen
+      const n = kind === 'fert' && !custom ? nextFertAllowed(p.type, d) : d;
+      d = daysDiff(d, n) > 0 ? n : addDays(d, 7);
+      continue;
+    }
     out.push(d);
     d = addDays(d, iv);
   }
