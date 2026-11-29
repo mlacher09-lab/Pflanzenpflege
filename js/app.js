@@ -9,7 +9,7 @@ import { initWishlist, renderWishlist, reloadWishlist, openWishModal, getWishlis
 import { analytics } from './analytics.js';
 import { account, actorName } from './account.js';
 import { openHousehold } from './household-ui.js';
-import { initWeather, openWeatherSettings, weatherStatusText } from './weather.js';
+import { initWeather, openWeatherSettings, weatherStatusText, weatherHintsFor } from './weather.js';
 import { openVacation } from './vacation.js';
 import { openICalExport } from './ical.js';
 import { initPush, openPushSettings, pushStatusText, setPushContext } from './push.js';
@@ -21,7 +21,7 @@ const $ = id => document.getElementById(id);
 export let plants = [];
 let activeView = 'plants';
 let activeTab = 'all';
-let activeSort = 'urgency';
+let activeSort = 'room';
 let plantQuery = '';
 let pendingPhoto = null;
 let editingId = null;
@@ -84,13 +84,33 @@ function renderSummary() {
     + (lawns().some(p => mowInterval(p)) ? ring('mow', '✂️', 'Mähen', lawns().filter(p => mowStatus(p).cls === 'ok').length, lawns().length) : '');
 }
 const lawns = () => plants.filter(hasMow);
+const URG_ORDER = { overdue: 0, soon: 1, ok: 2 };
+/** Sortierschlüssel nach Dringlichkeit: erst Klasse (überfällig → bald → ok), dann Tage bis Gießen/Düngen/Mähen. */
+function urgencyKey(p) {
+  const days = [waterStatus(p), fertStatus(p), mowStatus(p)].filter(Boolean).map(x => x.days);
+  return [URG_ORDER[urgencyClass(p)], Math.min(...days)];
+}
+const byUrgency = (a, b) => { const x = urgencyKey(a), y = urgencyKey(b); return (x[0] - y[0]) || (x[1] - y[1]) || (a.nickname || a.type).localeCompare(b.nickname || b.type, 'de'); };
+/** Gruppiert nach Raum; „Ohne Raum“ zuletzt. byUrgent = Räume nach ihrer dringendsten Pflanze (Gleichstand alphabetisch). */
+export function groupByRoom(list, byUrgent) {
+  const groups = {};
+  list.forEach(p => { (groups[p.room?.trim() || 'Ohne Raum'] ||= []).push(p); });
+  const entries = Object.entries(groups);
+  if (byUrgent) entries.forEach(([, l]) => l.sort(byUrgency));
+  const top = l => urgencyKey(l[0]);
+  return entries.sort(([ra, a], [rb, b]) => {
+    if (ra === 'Ohne Raum' || rb === 'Ohne Raum') return (ra === 'Ohne Raum') - (rb === 'Ohne Raum');
+    if (byUrgent) { const x = top(a), y = top(b); const d = (x[0] - y[0]) || (x[1] - y[1]); if (d) return d; }
+    return ra.localeCompare(rb, 'de');
+  });
+}
 function sorted(list) {
   const c = [...list];
   if (activeSort === 'name') return c.sort((a, b) => (a.nickname || a.type).localeCompare(b.nickname || b.type, 'de'));
   if (activeSort === 'water') return c.sort((a, b) => waterStatus(a).days - waterStatus(b).days);
   if (activeSort === 'fert') return c.sort((a, b) => fertStatus(a).days - fertStatus(b).days);
-  const o = { overdue: 0, soon: 1, ok: 2 };
-  return c.sort((a, b) => (o[urgencyClass(a)] - o[urgencyClass(b)]) || (waterStatus(a).days - waterStatus(b).days));
+  if (activeSort === 'room') return c.sort(byUrgency);
+  return c.sort((a, b) => (URG_ORDER[urgencyClass(a)] - URG_ORDER[urgencyClass(b)]) || (waterStatus(a).days - waterStatus(b).days));
 }
 /** Suche in Mein Garten: Spitzname, Art, wissenschaftlicher Name, Alias, Raum, Notizen. */
 function matchesQuery(p) {
@@ -135,12 +155,11 @@ export function renderPlants() {
   $('list-bar').hidden = !plants.length;
   if (!plants.length) { grid.innerHTML = ''; empty.hidden = false; updateBadges(); return; }
   empty.hidden = true;
-  if (activeTab === 'rooms') {
-    const groups = {};
-    sorted(plants.filter(matchesQuery)).forEach(p => { (groups[p.room || 'Ohne Raum'] ||= []).push(p); });
-    grid.innerHTML = Object.entries(groups).sort(([a], [b]) => a.localeCompare(b, 'de')).map(([room, list]) =>
-      `<div style="grid-column:1/-1"><div class="section-title" style="margin-top:6px">📍 ${esc(room)} <span class="muted">· ${list.length}</span></div><div id="plant-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px">${list.map(plantCard).join('')}</div></div>`
-    ).join('') || noHits();
+  if (activeTab === 'rooms' || activeSort === 'room') {
+    const base = plants.filter(matchesQuery).filter(p => activeTab === 'water' ? ['overdue', 'soon'].includes(waterStatus(p).cls) : activeTab === 'fert' ? ['overdue', 'soon'].includes(fertStatus(p).cls) : true);
+    grid.innerHTML = groupByRoom(sorted(base), activeSort === 'room').map(([room, list]) =>
+      `<div class="room-group"><div class="section-title" style="margin-top:6px">📍 ${esc(room)} <span class="muted">· ${list.length}</span></div><div class="room-grid">${list.map(plantCard).join('')}</div></div>`
+    ).join('') || (plantQuery ? noHits() : `<p class="muted" style="grid-column:1/-1;padding:20px 0">Keine Pflanzen in dieser Kategorie – alles versorgt. 🌿</p>`);
   } else {
     const list = filtered();
     grid.innerHTML = list.length ? list.map(plantCard).join('') : plantQuery ? noHits() : `<p class="muted" style="grid-column:1/-1;padding:20px 0">Keine Pflanzen in dieser Kategorie – alles versorgt. 🌿</p>`;
@@ -418,6 +437,8 @@ export function openDetail(id) {
   const dots = [1, 2, 3].map(i => `<span class="diff-dot ${i <= (db.d || 1) ? 'on' : ''}"></span>`).join('');
   const diffLabel = ['', 'Leicht', 'Mittel', 'Anspruchsvoll'][db.d || 1];
   const tips = seasonalTips(p.type);
+  const wxHints = weatherHintsFor(p, SEASON_NAME[season()]);
+  const wxWarn = wxHints.filter(h => h.kind !== 'temp'), wxTemp = wxHints.find(h => h.kind === 'temp');
   const petCls = db.pet === 'safe' ? 'good' : db.pet === 'toxic' ? 'bad' : 'warn';
   diagPhoto = null;
   $('detail-body').innerHTML = `
@@ -426,6 +447,7 @@ export function openDetail(id) {
       <span class="next-date-chip fert">🌱 Düngen: <strong>${fertInterval(p) === 0 ? (fertSeasonPaused(p) ? `${currentSeasonName()}pause` : 'nicht nötig') : f.repot ? `ab ${fmtDate(f.next)}` : f.next ? fmtDate(f.next) : 'jetzt'}</strong></span>
       ${hasMow(p) ? `<span class="next-date-chip mow">✂️ Mähen: <strong>${!mowInterval(p) ? `${currentSeasonName()}pause` : mowStatus(p).next ? fmtDate(mowStatus(p).next) : 'jetzt'}</strong></span>` : ''}
     </div>
+    ${wxWarn.map(h => `<div class="wx-hint wx-${h.cls}" role="status">${h.kind === 'frost' ? '❄️' : '☀️'} ${esc(h.text)}</div>`).join('')}
     ${repotReminder(p) ? `<div class="ai-box" style="margin:-4px 0 14px">🪴 <strong>Zeit zum Umtopfen</strong> – ${esc(p.type)} am besten alle ${repotDue(p).years} Jahr${repotDue(p).years === 1 ? '' : 'e'} im Frühjahr in einen 2–4 cm größeren Topf setzen.<div class="row" style="margin-top:8px;gap:8px"><button class="btn-primary btn-sm" data-drepot="${p.id}">Heute umgetopft</button><button class="btn-ghost btn-sm" data-snooze="${p.id}">Später erinnern</button></div></div>` : ''}
     ${propagationNow(p) ? `<div class="ai-box" style="margin:-4px 0 14px">✂️ <strong>Gute Zeit für Ableger:</strong> ${esc(propagationNow(p).how)}</div>` : ''}
     ${f.repot ? `<div class="ai-box" style="margin:-4px 0 14px">🪴 Umgetopft: ${fmtDate(p.lastRepotted)} – frische Erde enthält Dünger. <strong>Bis ${fmtDate(f.next)} nicht düngen</strong> (${repotPause(p).days / 7} Wochen Pause für ${esc(p.type)}).</div>` : ''}
@@ -445,7 +467,7 @@ export function openDetail(id) {
     ${photoCompare(p)}
     ${p.notes ? `<div class="tips-section"><h3>Notizen</h3><p style="font-size:14px;white-space:pre-wrap">${esc(p.notes)}</p></div>` : ''}
     ${db.tips ? `<div class="tips-section"><h3>Pflegetipps</h3><ul class="tips-list">${db.tips.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>` : ''}
-    ${tips.length ? `<div class="tips-section seasonal-tips"><h3>${SEASON_ICON[season()]} Saisontipps ${SEASON_NAME[season()]}</h3><ul class="tips-list">${tips.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>` : ''}
+    ${tips.length || wxTemp ? `<div class="tips-section seasonal-tips"><h3>${SEASON_ICON[season()]} Saisontipps ${SEASON_NAME[season()]}</h3><ul class="tips-list">${tips.map(t => `<li>${esc(t)}</li>`).join('')}${wxTemp ? `<li class="wx-temp">🌡️ ${esc(wxTemp.text)}</li>` : ''}</ul></div>` : ''}
     <div class="detail-actions">
       <button class="btn-primary btn-water" data-dwater="${p.id}">💧 Jetzt gegossen</button>
       ${f.repot ? '' : `<button class="btn-primary btn-fert" data-dfert="${p.id}">🌱 Jetzt gedüngt</button>`}
@@ -844,7 +866,7 @@ function bindEvents() {
   $('weather-btn').onclick = async () => { await openWeatherSettings(); };
   $('vacation-btn').onclick = () => openVacation({ getPlants: () => plants, markWatered: markWateredMany });
   $('ical-btn').onclick = () => openICalExport({ getPlants: () => plants });
-  document.addEventListener('close', e => { if (e.target.id === 'weather-dialog') { renderWeatherPill(); initWeather({ getPlants: () => plants, markWatered: markWateredMany }).then(renderWeatherPill); } }, true);
+  document.addEventListener('close', e => { if (e.target.id === 'weather-dialog') { renderWeatherPill(); initWeather({ getPlants: () => plants, markWatered: markWateredMany, onUpdate: () => renderPlants() }).then(renderWeatherPill); } }, true);
   $('account-btn').onclick = () => { accMsg(''); renderAccountDialog(); $('account-dialog').showModal(); };
   $('acc-tab-login').onclick = () => { accMode = 'login'; accMsg(''); renderAccountDialog(); };
   $('acc-tab-register').onclick = () => { accMode = 'register'; accMsg(''); renderAccountDialog(); };
@@ -896,7 +918,7 @@ async function init() {
   if (account.user) account.sync().catch(() => {});
   api.health().then(() => { /* Status für Scan vorbereiten */ });
   checkAndNotify();
-  initWeather({ getPlants: () => plants, markWatered: markWateredMany }).then(renderWeatherPill).catch(() => {});
+  initWeather({ getPlants: () => plants, markWatered: markWateredMany, onUpdate: () => renderPlants() }).then(renderWeatherPill).catch(() => {});
   initPush({ getPlants: () => plants }).then(renderPushPill).catch(() => {});
   if (analytics.needsConsent) askConsent();
   analytics.track('app_open', { plants: plants.length, wishes: getWishlist().length, standalone: matchMedia('(display-mode: standalone)').matches, theme: document.documentElement.dataset.theme || 'auto', view: view || 'plants' });

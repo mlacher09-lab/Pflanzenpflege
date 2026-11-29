@@ -173,7 +173,8 @@ main { padding: 16px; max-width: 1100px; margin: 0 auto; }
 .ring-info p { font-size: 12px; color: var(--text-m); line-height: 1.4; }
 
 /* ---------- PLANT GRID / CARD ---------- */
-#plant-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
+#plant-grid, .room-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
+.room-group { grid-column: 1 / -1; }
 .plant-card { background: var(--surface); border-radius: var(--r); box-shadow: var(--shadow); border: 1px solid var(--border); overflow: hidden; cursor: pointer; display: flex; flex-direction: column; transition: transform .15s, box-shadow .15s; }
 .plant-card:hover { transform: translateY(-2px); }
 .card-urgency-bar { height: 4px; }
@@ -408,7 +409,7 @@ a.list-item:hover { background: var(--surface2); }
   #view-scan .page-title { margin-bottom: 10px; }
 }
 @media (max-width: 500px) {
-  #plant-grid { grid-template-columns: 1fr; }
+  #plant-grid, .room-grid { grid-template-columns: 1fr; }
   .form-row { grid-template-columns: 1fr; }
   main { padding: 14px 16px; }
   .ring-card { min-width: 0; padding: 12px; gap: 10px; }

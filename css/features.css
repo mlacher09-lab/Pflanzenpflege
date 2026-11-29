@@ -5,6 +5,9 @@
 .weather-banner .wb-text { flex: 1; min-width: 0; }
 .weather-banner .btn-primary { flex-shrink: 0; }
 .weather-banner.wb-frost { background: var(--overdue-l); }
+.weather-banner.wb-heat { background: var(--soon-l, var(--overdue-l)); }
+.wx-hint { border-radius: var(--r); padding: 10px 12px; margin: 0 0 12px; font-size: 14px; background: var(--soon-l, var(--accent-l)); }
+.wx-hint.wx-frost { background: var(--overdue-l); }
 @media (max-width: 500px) {
   .weather-banner { flex-wrap: wrap; }
   .weather-banner .wb-text { flex-basis: calc(100% - 44px); }
