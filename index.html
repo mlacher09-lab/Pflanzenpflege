@@ -88,12 +88,15 @@ var t=localStorage.getItem('pfl_theme');if(t==='light'||t==='dark')h.setAttribut
       </div>
     </div>
     <div id="empty" class="empty" hidden>
+      <div id="empty-loading" hidden role="status" aria-live="polite"><div class="empty-icon">⏳</div><h2>Garten wird geladen …</h2><p>Deine Pflanzen werden mit deinem Konto abgeglichen.</p></div>
+      <div id="empty-content">
       <div class="empty-icon">🌿</div>
       <h2>Dein Garten ist noch leer</h2>
       <p>Füge deine erste Zimmerpflanze hinzu – per Scan mit der Kamera oder aus der Pflanzenliste.</p>
       <div class="row">
         <button class="btn-primary" data-nav="scan">📷 Pflanze scannen</button>
         <button class="btn-ghost" data-action="add-plant">Aus Liste hinzufügen</button>
+      </div>
       </div>
     </div>
   </section>

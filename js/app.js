@@ -151,12 +151,20 @@ function plantCard(p) {
     ${selectMode ? '' : `<div class="card-actions"><button class="action-btn water" data-water="${p.id}"${waterPaused(p) ? ' disabled' : ''}>💧 Gegossen</button>${m && mowInterval(p) ? `<button class="action-btn mow" data-mow="${p.id}">✂️ Gemäht</button>` : `<button class="action-btn fert" data-fert="${p.id}"${rp ? ' disabled' : ''}>🌱 Gedüngt</button>`}</div>`}
   </article>`;
 }
+let plantsLoaded = false;   // erst nach dem Laden aus IndexedDB rendern – sonst blitzt „Garten leer“ auf
 export function renderPlants() {
+  if (!plantsLoaded) return;
   renderSummary();
   if ($('care-dialog').open) renderCare();
   const grid = $('plant-grid'), empty = $('empty');
   $('list-bar').hidden = !plants.length;
-  if (!plants.length) { grid.innerHTML = ''; empty.hidden = false; updateBadges(); return; }
+  if (!plants.length) {
+    grid.innerHTML = '';
+    // Angemeldet und Abgleich läuft (z. B. neues Gerät): Garten kommt gleich vom Server
+    const waiting = !!account.user && account.status === 'syncing';
+    $('empty-loading').hidden = !waiting; $('empty-content').hidden = waiting;
+    empty.hidden = false; updateBadges(); return;
+  }
   empty.hidden = true;
   if (isSimpleView()) { grid.innerHTML = simpleView(); updateBadges(); return; }
   if (activeTab === 'rooms' || activeSort === 'room') {
@@ -1015,7 +1023,7 @@ function bindEvents() {
   $('acc-logout').onclick = accountLogout;
   $('acc-delete').onclick = accountDelete;
   $('acc-pw-change').onclick = accountChangePw;
-  account.onChange(() => { renderAccount(); if (activeView === 'more') { renderHouseholdSub(); renderPushPill(); } });
+  account.onChange(() => { renderAccount(); if (!plants.length) renderPlants(); if (activeView === 'more') { renderHouseholdSub(); renderPushPill(); } });
   window.addEventListener('store-remote-applied', () => reloadAll());
   $('analytics-toggle').onchange = async e => { await analytics.setConsent(e.target.checked); renderAnalyticsPill(); toast(e.target.checked ? 'Nutzungsstatistik an' : 'Nutzungsstatistik aus – es wird nichts mehr gesendet'); };
   $('analytics-reset').onclick = async () => { await analytics.resetId(); toast('Neue zufällige Kennung erzeugt', 'success'); };
@@ -1046,18 +1054,24 @@ async function init() {
   const migrated = await store.migrateLegacy();
   if (migrated) toast(`🌿 ${migrated} Pflanzen aus der alten Version übernommen`, 'success');
   await api.load();
-  await analytics.init(APP_VERSION);
-  await account.init().catch(e => console.warn('Konto:', e));
+  // Lokale Pflanzen zuerst laden und zeigen – Netzwerk (Konto, Abgleich) läuft danach im Hintergrund.
   plants = await store.all('plants');
   for (const p of plants) { if (!PLANT_DB[p.type]) { const fixed = resolvePlantName(p.type) || (p.type === 'Leuchterblume' ? 'Klivie' : null); if (fixed) { p.type = fixed; await store.put('plants', p); } } }
+  await account.loadLocal();
   bindEvents(); bindA11y();
   initScan(); initFinder(); await initWishlist();
+  plantsLoaded = true;
   renderPlants();
   const view = new URLSearchParams(location.search).get('view');
   navigate(view || 'plants', { push: false });
   registerSW();
   renderAccount();
-  if (account.user) account.sync().catch(() => {});
+  account.init()
+    .catch(e => console.warn('Konto:', e))
+    .then(() => { renderAccount(); renderPlants(); if (account.user) return account.sync(); })
+    .catch(() => {})
+    .finally(() => renderPlants());
+  await analytics.init(APP_VERSION);
   api.health().then(() => { /* Status für Scan vorbereiten */ });
   checkAndNotify();
   initWeather({ getPlants: () => plants, markWatered: markWateredMany, onUpdate: () => renderPlants() }).then(renderWeatherPill).catch(() => {});
