@@ -13,8 +13,11 @@ async function request(path, { method = 'GET', body, token } = {}) {
   const headers = { 'Content-Type': 'application/json' };
   if (token) headers.Authorization = `Bearer ${token}`;
   let res;
-  try { res = await fetch(api.url(path), { method, headers, body: body ? JSON.stringify(body) : undefined }); }
+  // Zeitlimit: Ein hängender Server (z. B. Kaltstart, schlechtes Netz) darf die App nicht blockieren.
+  const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), method === 'GET' ? 10000 : 25000);
+  try { res = await fetch(api.url(path), { method, headers, body: body ? JSON.stringify(body) : undefined, signal: ctrl.signal }); }
   catch { const e = new Error('Server nicht erreichbar – bitte Internetverbindung prüfen.'); e.offline = true; throw e; }
+  finally { clearTimeout(timer); }
   let data = null;
   try { data = await res.json(); } catch { /* leer */ }
   if (!res.ok) { const e = new Error(data?.error || `Server antwortete mit HTTP ${res.status}`); e.status = res.status; throw e; }
@@ -47,11 +50,17 @@ export const account = {
   _emit() { listeners.forEach(cb => { try { cb(this); } catch { /* ignorieren */ } }); },
   _set(status, err = '') { this.status = status; this.lastError = err; this._emit(); },
 
-  async init() {
+  /** Nur lokale Kontodaten lesen (kein Netz) – damit der Garten sofort angezeigt werden kann. */
+  async loadLocal() {
     this.token = await store.getSetting('local:authToken', null);
     this.user = this.token ? await store.getSetting('local:authUser', null) : null;
     this.lastSync = (await store.getSetting('local:lastSync', 0)) || 0;
-    this.status = this.user ? 'synced' : 'guest';
+    this.status = this.user ? (this.lastSync ? 'synced' : 'syncing') : 'guest';
+    this._localLoaded = true;
+  },
+
+  async init() {
+    if (!this._localLoaded) await this.loadLocal();
     try {
       const r = await request('/api/auth', { token: this.token });
       this.configured = !!r.configured;
