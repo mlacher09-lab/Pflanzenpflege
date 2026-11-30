@@ -330,6 +330,35 @@ function setSelectMode(on) {
   renderPlants();
 }
 function toggleSelected(id) { selected.has(id) ? selected.delete(id) : selected.add(id); renderPlants(); }
+// Gedrückt halten auf einer Pflanze → Auswahlmodus starten und diese Pflanze auswählen.
+const LONG_PRESS_MS = 500, LONG_PRESS_MOVE = 10;
+let suppressClick = false;
+function bindLongPress() {
+  const grid = $('plant-grid');
+  let timer = null, startX = 0, startY = 0;
+  const cancel = () => { clearTimeout(timer); timer = null; };
+  grid.addEventListener('pointerdown', e => {
+    if (e.button !== 0) return;
+    const card = e.target.closest('.plant-card');
+    if (!card || e.target.closest('button, a, input, select')) return;
+    cancel(); startX = e.clientX; startY = e.clientY;
+    timer = setTimeout(() => {
+      timer = null; suppressClick = true;
+      navigator.vibrate?.(30);
+      const id = card.dataset.open;
+      if (!selectMode) { setSelectMode(true); selected.add(id); renderPlants(); }
+      else toggleSelected(id);
+    }, LONG_PRESS_MS);
+  });
+  grid.addEventListener('pointermove', e => { if (timer && Math.hypot(e.clientX - startX, e.clientY - startY) > LONG_PRESS_MOVE) cancel(); });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => grid.addEventListener(ev, cancel));
+  window.addEventListener('scroll', cancel, { passive: true });
+  // Systemmenü (Bild speichern o. Ä.) beim Gedrückthalten unterdrücken
+  grid.addEventListener('contextmenu', e => { if (e.target.closest('.plant-card') && e.pointerType !== 'mouse') e.preventDefault(); });
+  // Der Klick, der auf das Loslassen folgt, darf die Auswahl nicht gleich wieder umschalten.
+  grid.addEventListener('click', e => { if (suppressClick) { suppressClick = false; e.stopPropagation(); e.preventDefault(); } }, true);
+  grid.addEventListener('pointerdown', () => { suppressClick = false; }, true);
+}
 function visibleIds() { return [...$('plant-grid').querySelectorAll('.plant-card')].map(c => c.dataset.open); }
 function renderSelectBar() {
   const bar = $('select-bar');
@@ -953,6 +982,7 @@ function bindEvents() {
   });
   document.addEventListener('keydown', e => { const c = e.target.closest?.('.plant-card'); if (c && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); selectMode ? toggleSelected(c.dataset.open) : openDetail(c.dataset.open); } if (e.key === 'Escape' && selectMode && !document.querySelector('dialog[open]')) setSelectMode(false); });
   $('select-btn').onclick = () => setSelectMode(!selectMode);
+  bindLongPress();
   $('select-cancel').onclick = () => setSelectMode(false);
   $('select-all').onclick = () => { const ids = visibleIds(); const all = ids.every(id => selected.has(id)); ids.forEach(id => all ? selected.delete(id) : selected.add(id)); renderPlants(); };
   $('sort-select').onchange = e => { activeSort = e.target.value; renderPlants(); };

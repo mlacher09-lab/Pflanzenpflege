@@ -54,6 +54,24 @@ await page.waitForFunction(() => document.querySelectorAll('.card-urgency-bar.ov
 check(await page.locator('.card-urgency-bar.overdue').count() === 0, 'Nach Gießen nichts mehr überfällig');
 await page.screenshot({ path: path.join(shots, '02-pflanzenbuch.png'), fullPage: true });
 
+console.log('3b. Gedrückt halten startet die Auswahl');
+{
+  const box = await page.locator('.plant-card').first().locator('.card-name').boundingBox();
+  await page.mouse.move(box.x + 5, box.y + 5); await page.mouse.down(); await page.waitForTimeout(700); await page.mouse.up();
+  check(await page.locator('#select-bar').isVisible(), 'Auswahlleiste nach Gedrückthalten sichtbar');
+  check(await page.locator('.plant-card.selected').count() === 1 && await page.locator('.plant-card').first().evaluate(c => c.classList.contains('selected')), 'Gedrückte Pflanze ausgewählt (und nicht sofort wieder abgewählt)');
+  const bg = await page.evaluate(() => [...document.querySelectorAll('.plant-card')].map(c => getComputedStyle(c).backgroundColor));
+  check(bg[0] !== bg[1], `Ausgewählt/nicht ausgewählt farblich verschieden (${bg.join(' / ')})`);
+  await page.locator('.plant-card').nth(1).click();
+  check(await page.locator('.plant-card.selected').count() === 2, 'Antippen wählt weitere Pflanze aus');
+  await page.screenshot({ path: path.join(shots, '02b-auswahl.png') });
+  await page.locator('.plant-card').first().click();
+  check(await page.locator('.plant-card.selected').count() === 1, 'Erneutes Antippen wählt ab');
+  check(!(await page.locator('#detail-dialog[open]').count()), 'Im Auswahlmodus öffnet Antippen keine Details');
+  await page.click('#select-cancel');
+  check(!(await page.locator('#select-bar').isVisible()), 'Auswahl beendet');
+}
+
 console.log('4. Detailansicht');
 await page.click('.plant-card:first-child');
 await page.waitForSelector('#detail-dialog[open]');

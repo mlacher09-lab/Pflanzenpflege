@@ -456,7 +456,10 @@ a.list-item:hover { background: var(--surface2); }
 .plant-card { position: relative; }
 .plant-card.selecting { user-select: none; -webkit-user-select: none; }
 .plant-card.selecting:hover { transform: none; }
-.plant-card.selected { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent), var(--shadow); }
+.plant-card { -webkit-touch-callout: none; }
+.plant-card.selecting { transition: background .15s, opacity .15s, filter .15s, box-shadow .15s; }
+.plant-card.selecting:not(.selected) { opacity: .6; filter: saturate(.4); }
+.plant-card.selected { border-color: var(--accent); background: var(--accent-l); box-shadow: 0 0 0 2px var(--accent), var(--shadow); }
 .card-check { position: absolute; top: 10px; right: 10px; z-index: 2; width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--border); background: var(--surface); display: flex; align-items: center; justify-content: center; font-weight: 700; color: #fff; font-size: 0.875rem; }
 .plant-card.selected .card-check { background: var(--accent); border-color: var(--accent); }
 .select-bar { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(76px + env(safe-area-inset-bottom)); z-index: 40; width: min(560px, calc(100% - 24px)); background: var(--surface); border: 1px solid var(--border); border-radius: var(--r); box-shadow: 0 8px 28px rgba(0,0,0,.18); padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
