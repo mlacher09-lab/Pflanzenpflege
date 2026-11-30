@@ -1,7 +1,7 @@
 // Lokale Datenhaltung mit IndexedDB. Alles bleibt auf dem Gerät; Export/Import erlaubt den Gerätewechsel.
 const DB_NAME = 'pflanzenpflege';
-const DB_VERSION = 1;
-const STORES = ['plants', 'wishlist', 'settings'];
+const DB_VERSION = 2;                                   // v2: Setzlinge (cuttings)
+const STORES = ['plants', 'wishlist', 'settings', 'cuttings'];
 
 let dbPromise = null;
 
@@ -129,7 +129,7 @@ export const store = {
     return apply.length;
   },
   /** Lokale Pflanzen/Wünsche löschen, ohne Löschungen zum Server zu schicken (Abmelden mit „Daten löschen“). */
-  async wipeLocal() { for (const name of ['plants', 'wishlist']) await tx(name, 'readwrite', s => s.clear()); outbox = {}; await persistOutbox(); },
+  async wipeLocal() { for (const name of ['plants', 'wishlist', 'cuttings']) await tx(name, 'readwrite', s => s.clear()); outbox = {}; await persistOutbox(); },
 
   /** Übernimmt Daten der ersten App-Version (localStorage) einmalig. */
   async migrateLegacy() {
@@ -151,17 +151,18 @@ export const store = {
 
   /** Komplettes Backup als JSON (inkl. Fotos). Gerätespezifisches und Geheimes (Sitzungs-Token, Zugangscode, Ausgang) bleibt draußen. */
   async exportAll() {
-    const [plants, wishlist, allSettings] = await Promise.all([this.all('plants'), this.all('wishlist'), this.all('settings')]);
+    const [plants, wishlist, allSettings, cuttings] = await Promise.all([this.all('plants'), this.all('wishlist'), this.all('settings'), this.all('cuttings')]);
     const settings = allSettings.filter(s => s && s.id && syncable('settings', s.id));
-    return { app: 'pflanzenpflege', version: 2, exportedAt: new Date().toISOString(), plants, wishlist, settings };
+    return { app: 'pflanzenpflege', version: 2, exportedAt: new Date().toISOString(), plants, wishlist, cuttings, settings };
   },
 
   /** Backup einspielen. mode = 'merge' (Standard) oder 'replace'. */
   async importAll(data, mode = 'merge') {
     if (!data || data.app !== 'pflanzenpflege' || !Array.isArray(data.plants)) throw new Error('Keine gültige Pflanzenpflege-Sicherung');
-    if (mode === 'replace') { await this.clear('plants'); await this.clear('wishlist'); }
+    if (mode === 'replace') { await this.clear('plants'); await this.clear('wishlist'); if (Array.isArray(data.cuttings)) await this.clear('cuttings'); }
     await this.putMany('plants', data.plants.filter(p => p && p.id));
     if (Array.isArray(data.wishlist)) await this.putMany('wishlist', data.wishlist.filter(w => w && w.id));
+    if (Array.isArray(data.cuttings)) await this.putMany('cuttings', data.cuttings.filter(c => c && c.id));
     if (Array.isArray(data.settings)) await this.putMany('settings', data.settings.filter(s => s && s.id && syncable('settings', s.id)));
     return { plants: data.plants.length, wishlist: data.wishlist?.length || 0 };
   },

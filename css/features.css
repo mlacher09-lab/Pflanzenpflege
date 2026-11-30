@@ -164,3 +164,52 @@
 :root[data-text="large"] .hdr-row, :root[data-text="xlarge"] .hdr-row { min-height: 0; }
 :root[data-text="xlarge"] .btn-accent { padding: 0 12px; }
 :root[data-text] .btn-accent, :root[data-text] .icon-btn { height: auto; min-height: 38px; }
+
+/* ---------- ABLEGER & SETZLINGE ---------- */
+.cut-season { border-radius: var(--r); padding: 14px 16px; margin-bottom: 14px; border: 1px solid var(--border); background: var(--surface); box-shadow: var(--shadow); }
+.cut-season.best, .cut-season.good { background: var(--ok-l); border-color: transparent; }
+.cut-season.ok { background: var(--soon-l); border-color: transparent; }
+.cut-season.poor { background: var(--water-l); border-color: transparent; }
+.cut-season-head { display: flex; gap: 12px; align-items: center; margin-bottom: 6px; }
+.cut-season-icon { font-size: 1.75rem; line-height: 1; }
+.cut-season-title { font-weight: 600; font-size: 1rem; }
+.cut-season-sub { font-size: 0.75rem; color: var(--text-m); }
+.cut-season p { font-size: 0.875rem; line-height: 1.5; }
+.cut-season details { margin-top: 8px; font-size: 0.8125rem; }
+.cut-season summary { cursor: pointer; font-weight: 600; color: var(--accent); }
+.cut-season ul { padding-left: 18px; margin-top: 6px; line-height: 1.55; }
+.cut-scan .chips { margin-top: 10px; }
+.cut-chip { cursor: pointer; font: inherit; font-size: 0.75rem; padding: 4px 10px; }
+.cut-chip.sel { background: var(--accent); color: #fff; border-color: var(--accent); }
+.cut-photo { margin-top: 12px; border-radius: var(--rs); overflow: hidden; max-height: 280px; display: flex; justify-content: center; background: var(--surface2); }
+.cut-photo img { max-width: 100%; max-height: 280px; object-fit: contain; }
+#cut-result { margin-top: 14px; }
+#cut-result:empty { display: none; }
+.cut-head .chip { white-space: nowrap; }
+.cut-block { padding: 12px 14px; border-radius: var(--rs); border: 1px solid var(--border); background: var(--surface); margin-bottom: 8px; font-size: 0.8125rem; line-height: 1.55; }
+.cut-block.good { background: var(--ok-l); border-color: transparent; }
+.cut-block.warn { background: var(--soon-l); border-color: transparent; }
+.cut-block.bad { background: var(--overdue-l); border-color: transparent; }
+.cut-block-title { font-weight: 600; margin-bottom: 4px; font-size: 0.875rem; }
+.cut-block ul, .cut-block ol { padding-left: 18px; }
+.cut-block li + li { margin-top: 3px; }
+.cut-start { margin-top: 12px; }
+.cut-item { margin-bottom: 10px; padding: 14px; }
+.cut-item.todo { border-left: 4px solid var(--soon); }
+.cut-item.warn { border-left: 4px solid var(--overdue); }
+.cut-item-head, .cut-cal-row { display: flex; gap: 12px; align-items: center; }
+.cut-thumb { width: 46px; height: 46px; border-radius: 12px; background: var(--accent-l); display: flex; align-items: center; justify-content: center; font-size: 1.375rem; flex-shrink: 0; overflow: hidden; }
+.cut-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.cut-name { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cut-sub { display: block; font-size: 0.75rem; color: var(--text-m); }
+.cut-notes { margin: 10px 0 0; padding-left: 18px; font-size: 0.8125rem; line-height: 1.5; }
+.cut-acts { margin-top: 10px; gap: 6px; }
+.cut-cal { display: flex; flex-direction: column; gap: 6px; }
+.cut-cal-row { width: 100%; text-align: left; font: inherit; color: inherit; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--r); background: var(--surface); cursor: pointer; }
+.cut-cal-row:disabled { opacity: .6; cursor: default; }
+.cut-cal-row:not(:disabled):hover { background: var(--surface2); }
+/* Sechs Navigationspunkte: auf schmalen Handys etwas kompakter */
+@media (max-width: 400px) { .nav-btn { font-size: 0.625rem; } .nav-btn.active .nav-icon { padding: 0 8px; } }
+.cut-shoot { flex: 1 1 100%; }
+.cut-head { flex-wrap: wrap; }
+.cut-head .grow { flex: 1 1 160px; }

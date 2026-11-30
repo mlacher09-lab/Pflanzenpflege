@@ -76,6 +76,59 @@ const IDENTIFY_SCHEMA = {
   },
 };
 
+// Ableger-Scan: Blatt/Steckling bewerten und gezielte Tipps (inkl. Jahreszeit) geben.
+const CUTTING_SCHEMA = {
+  type: 'object', additionalProperties: false,
+  required: ['is_plant', 'plant', 'part', 'node_visible', 'suitability', 'suitability_reason', 'problems', 'method', 'steps', 'timing', 'note'],
+  properties: {
+    is_plant: { type: 'boolean', description: 'true, wenn ein Pflanzenteil (Blatt, Steckling, Kindel) erkennbar ist' },
+    plant: {
+      type: 'object', additionalProperties: false,
+      required: ['name_de', 'sci', 'confidence', 'dbKey'],
+      properties: {
+        name_de: { type: 'string' }, sci: { type: 'string' },
+        confidence: { type: 'number', description: '0–1' },
+        dbKey: { type: ['string', 'null'], description: 'Exakter Schlüssel aus der Pflegedatenbank oder null' },
+      },
+    },
+    part: { type: 'string', enum: ['kopfsteckling', 'stammsteckling', 'blattsteckling', 'blatt_ohne_knoten', 'kindel', 'auslaeufer', 'teilstueck', 'bewurzelter_steckling', 'ganze_pflanze', 'unklar'], description: 'Was ist auf dem Foto zu sehen?' },
+    node_visible: { type: 'string', enum: ['ja', 'nein', 'unklar'], description: 'Ist ein Stängelknoten (Nodium) bzw. eine Luftwurzel sichtbar?' },
+    suitability: { type: 'string', enum: ['gut', 'mittel', 'schlecht'], description: 'Erfolgsaussicht dieses Ablegers' },
+    suitability_reason: { type: 'string', description: '1–2 Sätze Begründung aus dem Bild' },
+    problems: {
+      type: 'array', description: 'Sichtbare Probleme (Fäulnis, Schimmel, Welke, Schädlinge, Verbrennung); leer wenn keine',
+      items: { type: 'object', additionalProperties: false, required: ['issue', 'severity', 'fix'],
+        properties: { issue: { type: 'string' }, severity: { type: 'string', enum: ['leicht', 'mittel', 'kritisch'] }, fix: { type: 'string', description: 'Konkrete Gegenmaßnahme in 1 Satz' } } },
+    },
+    method: { type: 'string', enum: ['wasser', 'erde', 'trocken', 'teilung'], description: 'Empfohlene Bewurzelungsmethode' },
+    steps: { type: 'array', items: { type: 'string' }, description: '3–6 konkrete Schritte, kurz und praktisch' },
+    timing: { type: 'string', description: 'Einschätzung zum Zeitpunkt (aktueller Monat/Jahreszeit): jetzt machen oder lieber warten, und warum' },
+    note: { type: 'string', description: 'Hinweis, falls das Foto ungeeignet ist; sonst leer' },
+  },
+};
+
+const pick = (v, list, def) => (list.includes(v) ? v : def);
+const str = (v, max) => String(v ?? '').trim().slice(0, max);
+/** Bereinigt die Ableger-Antwort des Modells (Typen, Grenzen, gültiger Datenbank-Schlüssel). */
+export function cleanCutting(r) {
+  r = r && typeof r === 'object' ? r : {};
+  const pl = r.plant && typeof r.plant === 'object' ? r.plant : {};
+  const CUT = CUTTING_SCHEMA.properties;
+  return {
+    is_plant: r.is_plant !== false,
+    plant: { name_de: str(pl.name_de, 80), sci: str(pl.sci, 80), confidence: Math.max(0, Math.min(1, Number(pl.confidence) || 0)), dbKey: pl.dbKey && PLANT_DB[pl.dbKey] ? pl.dbKey : null },
+    part: pick(r.part, CUT.part.enum, 'unklar'),
+    node_visible: pick(r.node_visible, CUT.node_visible.enum, 'unklar'),
+    suitability: pick(r.suitability, CUT.suitability.enum, 'mittel'),
+    suitability_reason: str(r.suitability_reason, 400),
+    problems: (Array.isArray(r.problems) ? r.problems : []).filter(p => p && p.issue).slice(0, 5).map(p => ({ issue: str(p.issue, 120), severity: pick(p.severity, ['leicht', 'mittel', 'kritisch'], 'mittel'), fix: str(p.fix, 300) })),
+    method: pick(r.method, CUT.method.enum, 'erde'),
+    steps: (Array.isArray(r.steps) ? r.steps : []).map(x => str(x, 300)).filter(Boolean).slice(0, 6),
+    timing: str(r.timing, 400),
+    note: str(r.note, 300),
+  };
+}
+
 function safeEqual(a, b) {
   const x = Buffer.from(a), y = Buffer.from(b);
   return x.length === y.length && timingSafeEqual(x, y);
@@ -126,7 +179,7 @@ export default async function handler(req, res) {
   let body;
   try { body = await readBody(req); } catch (e) { return send(res, 400, { error: e.message }); }
   const { mode, image, context = {} } = body || {};
-  if (!['identify', 'diagnose'].includes(mode)) return send(res, 400, { error: 'mode muss identify oder diagnose sein' });
+  if (!['identify', 'diagnose', 'cutting'].includes(mode)) return send(res, 400, { error: 'mode muss identify, diagnose oder cutting sein' });
   let img;
   try { img = parseDataURL(image); } catch (e) { return send(res, 400, { error: e.message }); }
 
@@ -156,6 +209,34 @@ Wenn sichtbar etwas zu tun ist (Schädlinge, Krankheit, Gieß-/Lichtfehler), lie
       parsed.candidates = (parsed.candidates || []).filter(c => c && c.sci).map(c => ({ ...c, dbKey: c.dbKey && PLANT_DB[c.dbKey] ? c.dbKey : null, confidence: Math.max(0, Math.min(1, Number(c.confidence) || 0)) }));
       parsed.treatment = cleanTreatment(parsed.treatment);
       return send(res, 200, { ...parsed, model: response.model });
+    }
+
+    if (mode === 'cutting') {
+      const MONTHS = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+      const month = Math.min(12, Math.max(1, Math.round(Number(context.month) || (new Date().getMonth() + 1))));
+      const known = context.type && PLANT_DB[context.type] ? context.type : null;
+      const prop = known && PLANT_DB[known].prop;
+      const hint = known ? `Laut Nutzer stammt der Ableger von: ${known} (${PLANT_DB[known].sci}).${prop ? ` Datenbank: beste Monate ${prop.months.map(m => MONTHS[m - 1]).join(', ')}; Methode: ${prop.how}.` : ''}` : 'Die Art ist nicht angegeben – bestimme sie aus dem Bild.';
+      const system = `Du bist Gärtnermeister und Experte für die Vermehrung von Zimmer- und Balkonpflanzen. Antworte auf Deutsch, knapp und praktisch.
+Pflegedatenbank (deutscher Name (wissenschaftlicher Name)): ${DB_LIST}.
+Setze plant.dbKey auf den exakten deutschen Datenbank-Schlüssel, wenn Art oder Gattung dort enthalten ist, sonst null.
+Bewerte den Ableger auf dem Foto: Ist ein Knoten/eine Luftwurzel vorhanden? Bei Monstera, Philodendron, Efeutute, Ficus u. ä. bildet ein Blatt ohne Knoten keine neue Pflanze („Zombie-Blatt“) – dann suitability "schlecht" und erklären, wie man richtig schneidet. Blattstecklinge funktionieren z. B. bei Sukkulenten, Geldbaum, Usambaraveilchen, Begonie, Peperomie, Glücksfeder, Bogenhanf.
+Achte besonders auf Fäulnis (braune/schwarze, matschige oder glasige Schnittstelle, trübes Wasser, Geruch), Schimmel, Welke und Schädlinge.
+Berücksichtige die Jahreszeit: Im Winter (Dez–Feb) und Spätherbst (Okt–Nov) bewurzeln Stecklinge langsam und faulen leicht (wenig Licht, kalte Fensterbank) – rate dann meist, bis zum Frühling (März–Mai, beste Zeit) zu warten, oder gib Winter-Tipps (warm, hell, Wasser oft wechseln). Im Sommer: Hitze, Welke, Wasser kippt schneller.`;
+      const response = await client.beta.messages.create({
+        model: MODEL_DIAGNOSE,
+        max_tokens: 3000,
+        betas: ['server-side-fallback-2026-07-01'],
+        fallbacks: 'default',
+        system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }],
+        output_config: { effort: 'medium', format: { type: 'json_schema', schema: CUTTING_SCHEMA } },
+        messages: [{ role: 'user', content: [imageBlock, { type: 'text', text: `Aktueller Monat: ${MONTHS[month - 1]}. ${hint}\nBewerte diesen Ableger und gib gezielte Tipps im vorgegebenen JSON-Format.` }] }],
+      });
+      if (response.stop_reason === 'refusal') return send(res, 422, { error: 'Die Analyse wurde vom Modell abgelehnt. Bitte ein anderes Foto versuchen.' });
+      const text = response.content.filter(b => b.type === 'text').map(b => b.text).join('');
+      let parsed;
+      try { parsed = JSON.parse(text); } catch { return send(res, 502, { error: 'Unerwartete Antwort des Modells' }); }
+      return send(res, 200, { ...cleanCutting(parsed), model: response.model });
     }
 
     // mode === 'diagnose'

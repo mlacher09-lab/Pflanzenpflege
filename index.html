@@ -201,6 +201,33 @@ var t=localStorage.getItem('pfl_theme');if(t==='light'||t==='dark')h.setAttribut
     </div>
   </section>
 
+  <!-- ABLEGER / SETZLINGE -->
+  <section id="view-cuttings" class="view" hidden>
+    <h2 class="page-title">Ableger &amp; Setzlinge</h2>
+    <p class="page-sub">Blatt oder Steckling fotografieren – du bekommst gezielte Tipps, ob und wie der Ableger jetzt gelingt.</p>
+    <div id="cut-season"></div>
+    <div class="card cut-scan">
+      <div class="form-label">✂️ Ableger prüfen</div>
+      <div class="autocomplete">
+        <input id="cut-type" class="input" placeholder="Von welcher Pflanze? (optional, z. B. Monstera)" autocomplete="off" aria-label="Mutterpflanze">
+        <div class="ac-list" id="cut-type-ac" hidden></div>
+      </div>
+      <div class="chips" id="cut-mine" aria-label="Aus Mein Garten wählen"></div>
+      <div class="cut-photo" id="cut-photo-wrap" hidden><img id="cut-photo" alt="Foto des Ablegers"></div>
+      <div class="row" style="margin-top:12px">
+        <button type="button" class="btn-primary cut-shoot" id="cut-shoot">📷 Blatt / Steckling fotografieren</button>
+        <button type="button" class="btn-ghost grow" id="cut-pick">🖼 Aus Galerie</button>
+        <button type="button" class="btn-ghost grow" id="cut-tips">💡 Tipps ohne Foto</button>
+      </div>
+      <input type="file" id="cut-file-cam" accept="image/*" capture="environment" hidden>
+      <input type="file" id="cut-file" accept="image/*" hidden>
+    </div>
+    <div id="cut-result"></div>
+    <div class="section-title" id="cut-list-title">Meine Setzlinge</div>
+    <div id="cut-list"></div>
+    <div id="cut-now"></div>
+  </section>
+
   <!-- MEHR -->
   <section id="view-more" class="view" hidden>
     <h2 class="page-title">Mehr</h2>
@@ -278,6 +305,7 @@ var t=localStorage.getItem('pfl_theme');if(t==='light'||t==='dark')h.setAttribut
   <button class="nav-btn" data-nav="scan"><span class="nav-icon" aria-hidden="true">📷</span>Scan</button>
   <button class="nav-btn" data-nav="finder"><span class="nav-icon" aria-hidden="true">🔍</span>Finder</button>
   <button class="nav-btn" data-nav="wishlist"><span class="nav-icon" aria-hidden="true">💜</span>Wünsche</button>
+  <button class="nav-btn" data-nav="cuttings"><span class="nav-icon" aria-hidden="true">✂️</span>Ableger<span class="badge" id="cut-badge" hidden>0</span></button>
   <button class="nav-btn" data-nav="more"><span class="nav-icon" aria-hidden="true">⋯</span>Mehr</button>
 </nav>
 

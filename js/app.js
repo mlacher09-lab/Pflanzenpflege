@@ -4,6 +4,7 @@ import { store, uid } from './store.js';
 import { api } from './api.js';
 import { esc, norm, today, addDays, fmtDate, waterStatus, fertStatus, mowStatus, mowInterval, hasMow, repotPause, waterPaused, repotDue, propagationNow, daysDiff, urgencyClass, waterInterval, fertInterval, seasonalWater, fertSeasonPaused, currentSeasonName, compressImage, toast, miniMarkdown, confirmDialog, plantImg, plantImgCredit } from './util.js';
 import { initScan, onScanShow, onScanHide } from './scan.js';
+import { initCuttings, renderCuttings, reloadCuttings } from './cuttings.js';
 import { initFinder, renderFinder } from './finder.js';
 import { initWishlist, renderWishlist, reloadWishlist, openWishModal, getWishlist, setWishQuery } from './wishlist.js';
 import { analytics } from './analytics.js';
@@ -17,7 +18,7 @@ import { normalizeA11y, applyA11y, isSimpleView, A11Y_KEY } from './a11y.js';
 import { initSmartHome, openSmartHomeSettings, smartHomeStatusText, knownSensors, filterSensors, DEFAULT_THRESHOLD } from './smarthome.js';
 import { initPush, openPushSettings, pushStatusText, setPushContext } from './push.js';
 
-export const APP_VERSION = '2.8.0';
+export const APP_VERSION = '2.9.0';
 const $ = id => document.getElementById(id);
 
 // ─── STATE ───────────────────────────────────────────────────────────
@@ -37,8 +38,8 @@ export function getPlants() { return plants; }
 export async function reloadPlants() { plants = await store.all('plants'); renderPlants(); }
 
 // ─── NAVIGATION ──────────────────────────────────────────────────────
-const VIEWS = ['plants', 'scan', 'finder', 'wishlist', 'more'];
-const TITLES = { plants: 'Pflanzenpflege', scan: 'Pflanzenpflege', finder: 'Pflanzenpflege', wishlist: 'Pflanzenpflege', more: 'Pflanzenpflege' };
+const VIEWS = ['plants', 'scan', 'finder', 'wishlist', 'cuttings', 'more'];
+const TITLES = { plants: 'Pflanzenpflege', scan: 'Pflanzenpflege', finder: 'Pflanzenpflege', wishlist: 'Pflanzenpflege', cuttings: 'Pflanzenpflege', more: 'Pflanzenpflege' };
 
 export function navigate(view, { push = true } = {}) {
   if (!VIEWS.includes(view)) view = 'plants';
@@ -57,6 +58,7 @@ export function navigate(view, { push = true } = {}) {
   if (view === 'scan') onScanShow();
   if (view === 'finder') renderFinder();
   if (view === 'wishlist') renderWishlist();
+  if (view === 'cuttings') renderCuttings();
   if (view === 'more') renderMore();
   if (push) history.replaceState(null, '', view === 'plants' ? location.pathname : `?view=${view}`);
   window.scrollTo({ top: 0 });
@@ -761,7 +763,7 @@ async function importBackup(file) {
       }
     }
     const r = await store.importAll(data, mode);
-    plants = await store.all('plants'); renderPlants(); await reloadWishlist();
+    plants = await store.all('plants'); renderPlants(); await reloadWishlist(); await reloadCuttings();
     analytics.track('backup', { kind: 'import', plants: r.plants });
     toast(`⬆️ ${r.plants} Pflanzen, ${r.wishlist} Wünsche importiert`, 'success');
   } catch (e) { toast(`Import fehlgeschlagen: ${e.message}`, 'error'); }
@@ -842,7 +844,7 @@ async function accountSubmit(e) {
   btn.disabled = false;
 }
 async function reloadAll() {
-  plants = await store.all('plants'); renderPlants(); await reloadWishlist();
+  plants = await store.all('plants'); renderPlants(); await reloadWishlist(); await reloadCuttings();
   // Design kann von einem anderen Gerät kommen (wird synchronisiert)
   const theme = await store.getSetting('theme', 'auto');
   if (theme === 'auto') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = theme;
@@ -1059,7 +1061,7 @@ async function init() {
   for (const p of plants) { if (!PLANT_DB[p.type]) { const fixed = resolvePlantName(p.type) || (p.type === 'Leuchterblume' ? 'Klivie' : null); if (fixed) { p.type = fixed; await store.put('plants', p); } } }
   await account.loadLocal();
   bindEvents(); bindA11y();
-  initScan(); initFinder(); await initWishlist();
+  initScan(); initFinder(); await initWishlist(); await initCuttings();
   plantsLoaded = true;
   renderPlants();
   const view = new URLSearchParams(location.search).get('view');
