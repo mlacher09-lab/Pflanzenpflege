@@ -8,7 +8,7 @@ import { setCors, send, readBody, authenticate } from '../lib/auth.js';
 const MAX_BODY = 4 * 1024 * 1024;
 const MAX_CHANGES = 500;
 const MAX_RESPONSE_BYTES = 3 * 1024 * 1024;
-const STORES = new Set(['plants', 'wishlist', 'settings']);
+const STORES = new Set(['plants', 'wishlist', 'settings', 'cuttings']);
 // Gerätespezifisch bzw. geheim – wird nie synchronisiert (Spiegel in js/store.js).
 const NO_SYNC = new Set(['apiBase', 'appToken', 'authToken', 'syncCursor', 'pendingChanges', 'clientId', 'analytics', 'analyticsConsent', 'lastNotify', 'installDismissed']);
 export function syncable(store, id) {

@@ -8,6 +8,7 @@
     "dev": "node dev-server.js",
     "icons": "node scripts/make-icons.mjs",
     "test": "node test/e2e.mjs",
+    "test:cuttings": "node test/cuttings.test.mjs && node test/cuttings.e2e.mjs",
     "test:accounts": "node test/accounts.test.mjs",
     "test:household": "node test/household.test.mjs",
     "test:push": "node test/push.test.mjs"

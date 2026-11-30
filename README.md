@@ -8,6 +8,7 @@ als installierbare Web-App (PWA) für Handy, Tablet und Desktop. Ohne Build-Schr
 | **Mein Garten** | Karten mit Fälligkeit für Gießen/Düngen, Statusringe, Sortierung, Gruppierung nach Raum, Detailansicht mit Pflegetipps, Saisontipps, Notizen und eigenen Intervallen |
 | **Scan** | Live-Kamera oder Galerie-Foto → Erkennung der Art (Top-3 mit Wahrscheinlichkeit), Zustand auf dem Foto, Übernahme in Mein Garten oder auf die Wunschliste; ohne Server: manuelle Zuordnung |
 | **Finder** | Licht, Luftfeuchte, Temperatur, Größe, Pflegeaufwand, haustiersicher, blühend, luftreinigend → bewertete Trefferliste (0–100 Punkte) mit Begründung |
+| **Ableger** | Blatt oder Steckling fotografieren → KI-Bewertung (Knoten sichtbar? Fäulnis/Schimmel? Erfolgsaussicht, Methode, Schritte) plus Saison-Rat (Frühling ideal, Winter/Spätherbst: Fäulnisgefahr, lieber warten); ohne Server Tipps aus der Datenbank; „Meine Setzlinge“ begleitet bis zum Eintopfen (Wasser wechseln, Wurzeln prüfen, Übernahme in Mein Garten); Vermehrungs-Kalender der eigenen Pflanzen |
 | **Wünsche** | Priorität, Wunsch-Standort, Notiz, Foto; „Gekauft“ überführt den Wunsch in Mein Garten |
 | **Mehr** | Konto & gemeinsamer Garten, Sicherung & Gerätewechsel, Erinnerungen (in der App und optional Push), Regen-Hinweise, Urlaubsmodus, Kalender-Export, KI-Server-Einstellungen, Nutzungsstatistik & Cookies, Design |
 | **Pflege-Extras** | Düngepause nach dem Umtopfen, Umtopf-Erinnerung (alle `ry` Jahre, März–Juni), Ableger-Hinweis in der Saison, Rasen mit Mäh-Erinnerung, Vorher/Nachher-Vergleich (erstes und neuestes Foto), Mehrfachauswahl |
@@ -46,6 +47,8 @@ js/app.js               Navigation, Mein Garten, Formular, Detail, Einstellungen
 js/scan.js              Kamera, Fotoaufnahme, Erkennung, manueller Fallback
 js/finder.js            Standort-Finder (Bewertungsfunktion scorePlant)
 js/wishlist.js          Wunschliste
+js/cuttings.js          Ableger & Setzlinge (Ansicht, Ableger-Scan, Setzling-Tracker)
+js/cuttings-advice.js   Ableger-Ratgeber ohne DOM (Saison, Zeitpunkt je Art, Setzling-Phasen) – getestet in test/cuttings.test.mjs
 js/plants-db.js         Pflanzendatenbank (Basis) + Saisontipps + Namensauflösung
 js/plants-more.js       Pflanzendatenbank (Erweiterung: Trend- und Balkonpflanzen)
 impressum.html, datenschutz.html   Rechtsseiten (Platzhalter ausfüllen)
@@ -97,7 +100,7 @@ Ohne `DATABASE_URL` sendet die App nichts und die Funktion antwortet mit 503. Mi
 
 Die Tabelle `events` wird beim ersten Ereignis automatisch angelegt. Gespeichert werden Ereignistyp, wenige Eigenschaften (Pflanzenart, Finder-Kriterien, Scan-Ergebnis), eine zufällige Geräte-Kennung, App-Version und Plattform. Keine IP-Adressen, Fotos, Namen oder Notizen. Die Statistik ist standardmäßig aus und wird beim ersten Start per Einwilligungsdialog abgefragt; unter *Mehr → Nutzungsstatistik & Cookies* lässt sie sich widerrufen und die Kennung erneuern. Cookies setzt die App nicht.
 
-Ereignisse: `app_open`, `plant_added`, `plant_deleted`, `care`, `scan`, `diagnose`, `finder_search`, `wish_added`, `wish_bought`, `backup`.
+Ereignisse: `app_open`, `plant_added`, `plant_deleted`, `care`, `scan`, `diagnose`, `cutting_scan`, `cutting_added`, `cutting_potted`, `finder_search`, `wish_added`, `wish_bought`, `backup`.
 
 Alte Daten werden automatisch gelöscht: Ein täglicher Vercel-Cron (`vercel.json`) ruft `/api/cleanup` auf und entfernt Ereignisse, die älter als 24 Monate sind, sowie abgelaufene Anmelde-Sitzungen. Dafür in Vercel unter *Settings → Environment Variables* die Variable `CRON_SECRET` setzen (beliebiger langer Zufallswert); Vercel sendet sie beim Cron-Aufruf automatisch mit. Ohne `CRON_SECRET` löscht die Funktion nichts. Manuell geht es weiterhin per SQL:
 
