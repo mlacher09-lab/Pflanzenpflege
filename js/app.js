@@ -343,7 +343,8 @@ function renderSelectBar() {
 }
 async function bulkAction(kind) {
   const ids = [...selected]; if (!ids.length) return;
-  if (kind === 'repot') await markRepotted(ids);
+  if (kind === 'delete') { if (!await removePlants(ids)) return; }
+  else if (kind === 'repot') await markRepotted(ids);
   else {
     const k = CARE[kind], list = plants.filter(p => selected.has(p.id) && (!k.only || k.only(p)));
     for (const p of list) stampCare(p, k.field);
@@ -447,13 +448,18 @@ async function saveForm() {
   toast(editingId ? `✔ ${data.nickname || data.type} gespeichert` : `🌱 ${data.nickname || data.type} hinzugefügt`, 'success');
   if (activeView !== 'plants') navigate('plants');
 }
+/** Pflanzen aus Mein Garten entfernen (nach Rückfrage). Liefert true, wenn gelöscht wurde. */
+async function removePlants(ids) {
+  const list = plants.filter(p => ids.includes(p.id)); if (!list.length) return false;
+  const msg = list.length === 1 ? `„${list[0].nickname || list[0].type}“ wirklich aus Mein Garten löschen?` : `${list.length} Pflanzen wirklich aus Mein Garten löschen?`;
+  if (!await confirmDialog(msg, { okText: 'Löschen', danger: true })) return false;
+  for (const p of list) { await store.remove('plants', p.id); analytics.track('plant_deleted', { plant: p.type }); }
+  plants = plants.filter(x => !ids.includes(x.id));
+  renderPlants(); toast(list.length === 1 ? '🗑 Pflanze entfernt' : `🗑 ${list.length} Pflanzen entfernt`);
+  return true;
+}
 async function deleteCurrent() {
-  const p = plants.find(x => x.id === editingId); if (!p) return;
-  if (!await confirmDialog(`„${p.nickname || p.type}“ wirklich aus Mein Garten löschen?`, { okText: 'Löschen', danger: true })) return;
-  await store.remove('plants', p.id);
-  analytics.track('plant_deleted', { plant: p.type });
-  plants = plants.filter(x => x.id !== p.id);
-  renderPlants(); $('form-dialog').close(); toast('🗑 Pflanze entfernt');
+  if (await removePlants([editingId])) $('form-dialog').close();
 }
 
 // Autocomplete für Pflanzenart-Felder
@@ -534,6 +540,7 @@ export function openDetail(id) {
       ${f.repot ? '' : `<button class="btn-primary btn-fert" data-dfert="${p.id}">🌱 Jetzt gedüngt</button>`}
       ${hasMow(p) ? `<button class="btn-primary btn-mow" data-dmow="${p.id}">✂️ Jetzt gemäht</button>` : `<button class="btn-ghost" data-drepot="${p.id}">🪴 Heute umgetopft</button>`}
       <button class="btn-ghost" data-edit="${p.id}">✏️ Bearbeiten</button>
+      <button class="btn-ghost btn-danger" data-ddelete="${p.id}">🗑 Entfernen</button>
     </div>
     <div class="tips-section" id="treat-sec"></div>
     <div class="tips-section">
@@ -930,7 +937,7 @@ window.addEventListener('appinstalled', () => { $('install-banner').hidden = tru
 // ─── EVENTS ──────────────────────────────────────────────────────────
 function bindEvents() {
   document.addEventListener('click', async e => {
-    const t = e.target.closest('[data-nav],[data-action],[data-close],[data-open],[data-water],[data-fert],[data-mow],[data-edit],[data-dwater],[data-dfert],[data-dmow],[data-drepot],[data-snooze],[data-care],[data-bulk],.tab');
+    const t = e.target.closest('[data-nav],[data-action],[data-close],[data-open],[data-water],[data-fert],[data-mow],[data-edit],[data-dwater],[data-dfert],[data-dmow],[data-drepot],[data-ddelete],[data-snooze],[data-care],[data-bulk],.tab');
     if (!t) return;
     if (selectMode && t.dataset.open && t.classList.contains('plant-card')) { toggleSelected(t.dataset.open); return; }
     if (t.dataset.nav) { navigate(t.dataset.nav); if (t.dataset.wishQuery != null) setWishQuery(t.dataset.wishQuery); }
@@ -943,6 +950,7 @@ function bindEvents() {
     else if (t.dataset.mow) { e.stopPropagation(); markMowed(t.dataset.mow); }
     else if (t.dataset.dmow) { await markMowed(t.dataset.dmow); $('detail-dialog').close(); }
     else if (t.dataset.drepot) { await markRepotted([t.dataset.drepot]); $('detail-dialog').close(); }
+    else if (t.dataset.ddelete) { if (await removePlants([t.dataset.ddelete])) $('detail-dialog').close(); }
     else if (t.dataset.snooze) { await snoozeRepot(t.dataset.snooze); $('detail-dialog').close(); }
     else if (t.dataset.bulk) bulkAction(t.dataset.bulk);
     else if (t.dataset.dwater) { await markWatered(t.dataset.dwater); $('detail-dialog').close(); }
